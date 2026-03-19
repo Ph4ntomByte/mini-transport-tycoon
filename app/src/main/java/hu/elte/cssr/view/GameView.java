@@ -1,6 +1,7 @@
 package hu.elte.cssr.view;
 
 import hu.elte.cssr.controller.GameController;
+import hu.elte.cssr.model.Economy;
 import hu.elte.cssr.model.GameMap;
 import hu.elte.cssr.model.Tile;
 import hu.elte.cssr.model.TileType;
@@ -20,15 +21,17 @@ public class GameView {
     private final Stage stage;
     private final GameController controller;
     private final GameMap gameMap;
+    private Economy economy;
 
-    private final Label capitalLabel = new Label("Capital: $50,000");
+    private final Label capitalLabel = new Label("Capital: $");
     private final Label speedLabel   = new Label("Speed: 1×");
     private final Label statusLabel  = new Label("Tool: None  |  Cursor: (0, 0)");
 
-    public GameView(Stage stage, GameController controller, GameMap gameMap) {
+    public GameView(Stage stage, GameController controller, GameMap gameMap, Economy economy) {
         this.stage = stage;
         this.controller = controller;
         this.gameMap = gameMap;
+        this.economy = economy;
     }
 
     public Scene createScene() {
@@ -47,6 +50,9 @@ public class GameView {
         Button save  = new Button("Save");
         Button load  = new Button("Load");
         Button menu  = new Button("Main Menu");
+
+        // need to set the capital after setting economy
+        capitalLabel.setText(capitalLabel.getText() + String.format("%,.0f", this.economy.getCapital()));
 
         menu.setOnAction(e -> controller.showMainMenu(stage));
 

@@ -1,5 +1,6 @@
 package hu.elte.cssr.controller;
 
+import hu.elte.cssr.model.Economy;
 import hu.elte.cssr.model.GameMap;
 import hu.elte.cssr.model.MapSize;
 import hu.elte.cssr.view.GameView;
@@ -9,6 +10,7 @@ import javafx.stage.Stage;
 
 public class GameController {
     private GameMap gameMap;
+    private Economy economy;
 
     public void showMainMenu(Stage stage) {
         MainMenuView view = new MainMenuView(stage, this);
@@ -28,10 +30,14 @@ public class GameController {
 
     public void startNewGame(Stage stage, MapSize size) {
         gameMap = new GameMap(size.width, size.height);
-        GameView view = new GameView(stage, this, gameMap);
+        economy = new Economy();
+        GameView view = new GameView(stage, this, gameMap, economy);
         stage.setScene(view.createScene());
         stage.setTitle("Mini Transport Tycoon — Playing");
     }
 
     public GameMap getGameMap() { return gameMap; }
+
+
+    public Economy getEconomy() { return economy; }
 }
