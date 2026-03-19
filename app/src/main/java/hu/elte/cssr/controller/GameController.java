@@ -1,16 +1,28 @@
 package hu.elte.cssr.controller;
 
 import hu.elte.cssr.model.GameMap;
+import hu.elte.cssr.model.GameSpeed;
 import hu.elte.cssr.model.MapSize;
+import hu.elte.cssr.model.TimeManager;
 import hu.elte.cssr.view.GameView;
 import hu.elte.cssr.view.MainMenuView;
 import hu.elte.cssr.view.NewGameSetupView;
+import javafx.animation.AnimationTimer;
 import javafx.stage.Stage;
 
 public class GameController {
+    private static final int STARTING_CAPITAL = 50_000;
+
     private GameMap gameMap;
+    private TimeManager timeManager;
+    private GameView currentGameView;
+    private AnimationTimer gameLoop;
+    private long lastFrameNanos;
+    private int capital = STARTING_CAPITAL;
 
     public void showMainMenu(Stage stage) {
+        stopGameLoop();
+
         MainMenuView view = new MainMenuView(stage, this);
         stage.setScene(view.createScene());
         stage.setTitle("Mini Transport Tycoon");
@@ -18,20 +30,119 @@ public class GameController {
     }
 
     public void showNewGameSetup(Stage stage) {
+        MainMenuView unused = null; // keep style simple, no effect
         NewGameSetupView view = new NewGameSetupView(stage, this);
         stage.setScene(view.createScene());
     }
 
     public void showLoadGame(Stage stage) {
-        // TODO: Issue #8 — persistence
+        // TODO: persistence milestone
     }
 
     public void startNewGame(Stage stage, MapSize size) {
+        stopGameLoop();
+
+        capital = STARTING_CAPITAL;
         gameMap = new GameMap(size.width, size.height);
-        GameView view = new GameView(stage, this, gameMap);
-        stage.setScene(view.createScene());
+        timeManager = new TimeManager();
+
+        currentGameView = new GameView(stage, this, gameMap);
+        stage.setScene(currentGameView.createScene());
         stage.setTitle("Mini Transport Tycoon — Playing");
+        stage.show();
+
+        refreshGameHud();
+        startGameLoop();
     }
 
-    public GameMap getGameMap() { return gameMap; }
+    private void startGameLoop() {
+        lastFrameNanos = 0L;
+
+        gameLoop = new AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                if (lastFrameNanos == 0L) {
+                    lastFrameNanos = now;
+                    return;
+                }
+
+                float deltaSeconds = (now - lastFrameNanos) / 1_000_000_000.0f;
+                lastFrameNanos = now;
+
+                timeManager.update(deltaSeconds);
+
+                int ticks = timeManager.consumeReadyTicks();
+                for (int i = 0; i < ticks; i++) {
+                    updateSimulationTick();
+                }
+
+                refreshGameHud();
+            }
+        };
+
+        gameLoop.start();
+    }
+
+    private void stopGameLoop() {
+        if (gameLoop != null) {
+            gameLoop.stop();
+            gameLoop = null;
+        }
+        lastFrameNanos = 0L;
+    }
+
+    private void updateSimulationTick() {
+        // Placeholder for future simulation systems:
+        // vehicles, economy, city growth, forests, traffic lights, etc.
+    }
+
+    private void refreshGameHud() {
+        if (currentGameView != null && timeManager != null) {
+            currentGameView.updateTopBar(
+                    "Capital: $" + String.format("%,d", capital),
+                    timeManager.getSpeedText(),
+                    timeManager.getTimeText()
+            );
+        }
+    }
+
+    public void setPaused() {
+        if (timeManager != null) {
+            timeManager.pause();
+            refreshGameHud();
+        }
+    }
+
+    public void setNormalSpeed() {
+        if (timeManager != null) {
+            timeManager.setSpeed(GameSpeed.NORMAL);
+            refreshGameHud();
+        }
+    }
+
+    public void setFastSpeed() {
+        if (timeManager != null) {
+            timeManager.setSpeed(GameSpeed.FAST);
+            refreshGameHud();
+        }
+    }
+
+    public void setVeryFastSpeed() {
+        if (timeManager != null) {
+            timeManager.setSpeed(GameSpeed.VERY_FAST);
+            refreshGameHud();
+        }
+    }
+
+    public GameMap getGameMap() {
+        return gameMap;
+    }
+
+    public TimeManager getTimeManager() {
+        return timeManager;
+    }
+
+    public int getCapital() {
+        return capital;
+    }
 }
