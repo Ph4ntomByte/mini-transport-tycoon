@@ -5,8 +5,8 @@ public class Economy {
     private float totalIncome;
     private float totalExpenses;
 
-    public Economy(){
-        this.capital = 50000;
+    public Economy(float capital){
+        this.capital = capital;
         this.totalIncome = 0;
         this.totalExpenses = 0;
     }
