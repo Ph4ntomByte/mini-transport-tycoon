@@ -4,10 +4,13 @@ import hu.elte.cssr.model.GameMap;
 import hu.elte.cssr.model.GameSpeed;
 import hu.elte.cssr.model.MapSize;
 import hu.elte.cssr.model.TimeManager;
+import hu.elte.cssr.model.ToolType;
 import hu.elte.cssr.view.GameView;
 import hu.elte.cssr.view.MainMenuView;
 import hu.elte.cssr.view.NewGameSetupView;
 import javafx.animation.AnimationTimer;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.stage.Stage;
 
 public class GameController {
@@ -20,6 +23,14 @@ public class GameController {
     private long lastFrameNanos;
     private int capital = STARTING_CAPITAL;
 
+    private ToolType activeTool = ToolType.BUILD_ROAD;
+
+    private final ObservableList<String> activeRoutes =
+            FXCollections.observableArrayList();
+
+    private final ObservableList<String> activeVehicles =
+            FXCollections.observableArrayList();
+
     public void showMainMenu(Stage stage) {
         stopGameLoop();
 
@@ -30,7 +41,6 @@ public class GameController {
     }
 
     public void showNewGameSetup(Stage stage) {
-        MainMenuView unused = null; // keep style simple, no effect
         NewGameSetupView view = new NewGameSetupView(stage, this);
         stage.setScene(view.createScene());
     }
@@ -45,6 +55,7 @@ public class GameController {
         capital = STARTING_CAPITAL;
         gameMap = new GameMap(size.width, size.height);
         timeManager = new TimeManager();
+        activeTool = ToolType.BUILD_ROAD;
 
         currentGameView = new GameView(stage, this, gameMap);
         stage.setScene(currentGameView.createScene());
@@ -52,6 +63,7 @@ public class GameController {
         stage.show();
 
         refreshGameHud();
+        refreshView();
         startGameLoop();
     }
 
@@ -131,6 +143,85 @@ public class GameController {
         if (timeManager != null) {
             timeManager.setSpeed(GameSpeed.VERY_FAST);
             refreshGameHud();
+        }
+    }
+
+    public void setActiveTool(ToolType tool) {
+        if (tool == null) return;
+        activeTool = tool;
+        refreshView();
+    }
+
+    public ToolType getActiveTool() {
+        return activeTool;
+    }
+
+    public ObservableList<String> getActiveRoutes() {
+        return activeRoutes;
+    }
+
+    public ObservableList<String> getActiveVehicles() {
+        return activeVehicles;
+    }
+
+    public void handleTileClick(int x, int y) {
+        if (gameMap == null || currentGameView == null) return;
+
+        boolean changed = false;
+        String message;
+
+        switch (activeTool) {
+            case BUILD_ROAD -> {
+                changed = gameMap.buildRoad(x, y);
+                message = changed
+                        ? "Built road at (" + x + ", " + y + ")"
+                        : "Cannot build road at (" + x + ", " + y + ")";
+            }
+            case DEMOLISH -> {
+                changed = gameMap.demolish(x, y);
+                message = changed
+                        ? "Demolished tile at (" + x + ", " + y + ")"
+                        : "Nothing removable at (" + x + ", " + y + ")";
+            }
+            case PLACE_STOP -> {
+                changed = gameMap.placeStop(x, y);
+                message = changed
+                        ? "Placed stop at (" + x + ", " + y + ")"
+                        : "Stops can only be placed on road tiles";
+            }
+            case ROUTES -> {
+                message = "Route editor not implemented yet";
+            }
+            case VEHICLES -> {
+                message = "Vehicle purchase panel not implemented yet";
+            }
+            case NONE -> {
+                message = "No active tool selected";
+            }
+            default -> {
+                message = "Unknown tool";
+            }
+        }
+
+        if (changed) {
+            currentGameView.redrawMap();
+        }
+
+        currentGameView.setStatusMessage(message, x, y);
+        currentGameView.updateToolSelection(activeTool);
+    }
+
+    public void updateCursor(int x, int y) {
+        if (currentGameView != null) {
+            currentGameView.setStatusMessage(null, x, y);
+        }
+    }
+
+    public void refreshView() {
+        if (currentGameView != null) {
+            currentGameView.updateToolSelection(activeTool);
+            currentGameView.redrawMap();
+            currentGameView.refreshSidePanel();
         }
     }
 
