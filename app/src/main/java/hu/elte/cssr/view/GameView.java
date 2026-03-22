@@ -10,10 +10,10 @@ import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
-import javafx.scene.control.ScrollPane;
 
 public class GameView {
     private static final int TILE_SIZE = 24;
@@ -23,9 +23,13 @@ public class GameView {
     private final GameMap gameMap;
     private Economy economy;
 
-    private final Label capitalLabel = new Label("Capital: $");
+    private final Label capitalLabel = new Label("Capital: $50,000");
     private final Label speedLabel   = new Label("Speed: 1×");
+    private final Label timeLabel    = new Label("Time: 00:00");
     private final Label statusLabel  = new Label("Tool: None  |  Cursor: (0, 0)");
+    private Canvas mapCanvas;
+
+
 
     public GameView(Stage stage, GameController controller, GameMap gameMap, Economy economy) {
         this.stage = stage;
@@ -51,42 +55,61 @@ public class GameView {
         Button load  = new Button("Load");
         Button menu  = new Button("Main Menu");
 
-        // need to set the capital after setting economy
-        capitalLabel.setText(capitalLabel.getText() + String.format("%,.0f", this.economy.getCapital()));
+        pause.setOnAction(e -> controller.setPaused());
+        x1.setOnAction(e -> controller.setNormalSpeed());
+        x2.setOnAction(e -> controller.setFastSpeed());
+        x4.setOnAction(e -> controller.setVeryFastSpeed());
 
         menu.setOnAction(e -> controller.showMainMenu(stage));
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        HBox bar = new HBox(10, capitalLabel, new Label("|"), speedLabel, spacer,
-                pause, x1, x2, x4, new Label("|"), save, load, new Label("|"), menu);
+        HBox bar = new HBox(
+                10,
+                capitalLabel,
+                new Label("|"),
+                speedLabel,
+                new Label("|"),
+                timeLabel,
+                spacer,
+                pause, x1, x2, x4,
+                new Label("|"),
+                save, load,
+                new Label("|"),
+                menu
+        );
+
         bar.setStyle("-fx-padding: 6 10; -fx-background-color: #e0e0e0; -fx-border-color: #999; -fx-border-width: 0 0 1 0;");
         return bar;
     }
 
     private ScrollPane buildMapArea() {
-        int canvasW = gameMap.getWidth()  * TILE_SIZE;
+        int canvasW = gameMap.getWidth() * TILE_SIZE;
         int canvasH = gameMap.getHeight() * TILE_SIZE;
-        Canvas canvas = new Canvas(canvasW, canvasH);
-        drawMap(canvas.getGraphicsContext2D());
 
-        canvas.setOnMouseMoved(e -> {
-            int tx = (int)(e.getX() / TILE_SIZE);
-            int ty = (int)(e.getY() / TILE_SIZE);
+        mapCanvas = new Canvas(canvasW, canvasH);
+        drawMap(mapCanvas.getGraphicsContext2D());
+
+        mapCanvas.setOnMouseMoved(e -> {
+            int tx = (int) (e.getX() / TILE_SIZE);
+            int ty = (int) (e.getY() / TILE_SIZE);
             statusLabel.setText("Tool: None  |  Cursor: (" + tx + ", " + ty + ")");
         });
 
-        canvas.setOnMouseClicked(e -> {
-            int tx = (int)(e.getX() / TILE_SIZE);
-            int ty = (int)(e.getY() / TILE_SIZE);
-            if (gameMap.buildRoad(tx, ty))
-                drawMap(canvas.getGraphicsContext2D());
+        mapCanvas.setOnMouseClicked(e -> {
+            int tx = (int) (e.getX() / TILE_SIZE);
+            int ty = (int) (e.getY() / TILE_SIZE);
+
+            if (gameMap.buildRoad(tx, ty)) {
+                drawMap(mapCanvas.getGraphicsContext2D());
+            }
         });
 
-        Pane pane = new Pane(canvas);
+        Pane pane = new Pane(mapCanvas);
         ScrollPane scroll = new ScrollPane(pane);
         scroll.setFitToWidth(false);
+        scroll.setFitToHeight(false);
         return scroll;
     }
 
@@ -94,6 +117,18 @@ public class GameView {
         HBox bar = new HBox(statusLabel);
         bar.setStyle("-fx-padding: 4 10; -fx-background-color: #e0e0e0; -fx-border-color: #999; -fx-border-width: 1 0 0 0;");
         return bar;
+    }
+
+    public void updateTopBar(String capitalText, String speedText, String timeText) {
+        capitalLabel.setText(capitalText);
+        speedLabel.setText(speedText);
+        timeLabel.setText(timeText);
+    }
+
+    public void redrawMap() {
+        if (mapCanvas != null) {
+            drawMap(mapCanvas.getGraphicsContext2D());
+        }
     }
 
     private void drawMap(GraphicsContext gc) {
