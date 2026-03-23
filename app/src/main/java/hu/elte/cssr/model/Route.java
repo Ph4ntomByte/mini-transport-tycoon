@@ -1,0 +1,45 @@
+package hu.elte.cssr.model;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class Route {
+    private final List<Stop> stops;
+    private Vehicle assignedVehicle;
+
+    public Route() {
+        this.stops = new ArrayList<>();
+    }
+
+    public void addStop(Stop stop) {
+        stops.add(stop);
+        stop.addRoute(this);
+    }
+
+    public void removeStop(Stop stop) {
+        stops.remove(stop);
+        stop.removeRoute(this);
+    }
+
+    public List<Stop> getStops() {
+        return stops;
+    }
+
+    public Stop getNextStop(Stop current) {
+        if (stops.isEmpty()) return null;
+        int index = stops.indexOf(current);
+        if (index < 0) return stops.get(0);
+        return stops.get((index + 1) % stops.size());
+    }
+
+    public Vehicle getAssignedVehicle() {
+        return assignedVehicle;
+    }
+
+    public void assignVehicle(Vehicle vehicle) {
+        this.assignedVehicle = vehicle;
+        if (vehicle != null) {
+            vehicle.setCurrentRoute(this);
+        }
+    }
+}
