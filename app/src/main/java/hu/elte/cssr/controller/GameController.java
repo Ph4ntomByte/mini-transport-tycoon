@@ -5,6 +5,8 @@ import hu.elte.cssr.model.GameMap;
 import hu.elte.cssr.model.GameSpeed;
 import hu.elte.cssr.model.MapSize;
 import hu.elte.cssr.model.TimeManager;
+import hu.elte.cssr.model.Tile;
+import hu.elte.cssr.model.TileType;
 import hu.elte.cssr.view.GameView;
 import hu.elte.cssr.view.MainMenuView;
 import hu.elte.cssr.view.NewGameSetupView;
@@ -13,6 +15,10 @@ import javafx.stage.Stage;
 
 public class GameController {
     private static final int STARTING_CAPITAL = 50_000;
+    private static final int ROAD_BUILD_COST = 5_000;
+    private static final int ROAD_DEMOLISH_REFUND = 2_500;
+    private static final int STOP_BUILD_COST = 10_000;
+    private static final int STOP_DEMOLISH_REFUND = 5_000;
 
     private GameMap gameMap;
     private Economy economy;
@@ -148,5 +154,68 @@ public class GameController {
 
     public int getCapital() {
         return getCapital();
+    }
+
+    // Road building with cost management
+    public boolean buildRoad(int x, int y) {
+        if (!gameMap.canBuildRoad(x, y)) return false;
+        if (capital < ROAD_BUILD_COST) return false;
+
+        if (gameMap.buildRoad(x, y)) {
+            capital -= ROAD_BUILD_COST;
+            refreshGameHud();
+            return true;
+        }
+        return false;
+    }
+
+    // Road demolition with refund
+    public boolean demolishRoad(int x, int y) {
+        if (!gameMap.canDemolishRoad(x, y)) return false;
+
+        if (gameMap.demolishRoad(x, y)) {
+            capital += ROAD_DEMOLISH_REFUND;
+            refreshGameHud();
+            return true;
+        }
+        return false;
+    }
+
+    // Stop placement with cost management
+    public boolean placeStop(int x, int y) {
+        if (!gameMap.canPlaceStop(x, y)) return false;
+        if (capital < STOP_BUILD_COST) return false;
+
+        if (gameMap.placeStop(x, y)) {
+            capital -= STOP_BUILD_COST;
+            refreshGameHud();
+            return true;
+        }
+        return false;
+    }
+
+    // Stop removal with refund
+    public boolean removeStop(int x, int y) {
+        if (!gameMap.removeStop(x, y)) return false;
+        capital += STOP_DEMOLISH_REFUND;
+        refreshGameHud();
+        return true;
+    }
+
+    public boolean canBuildRoad(int x, int y) {
+        return capital >= ROAD_BUILD_COST && gameMap.canBuildRoad(x, y);
+    }
+
+    public boolean canDemolishRoad(int x, int y) {
+        return gameMap.canDemolishRoad(x, y);
+    }
+
+    public boolean canPlaceStop(int x, int y) {
+        return capital >= STOP_BUILD_COST && gameMap.canPlaceStop(x, y);
+    }
+
+    public boolean canRemoveStop(int x, int y) {
+        Tile tile = gameMap.getTile(x, y);
+        return tile != null && tile.getType() == TileType.ROAD && tile.hasStop();
     }
 }

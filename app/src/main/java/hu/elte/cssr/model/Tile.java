@@ -4,16 +4,23 @@ public class Tile {
     private final int x;
     private final int y;
     private TileType type;
+    private boolean hasStop; // Road tiles can have stops
 
     public Tile(int x, int y) {
         this.x = x;
         this.y = y;
         this.type = TileType.EMPTY;
+        this.hasStop = false;
     }
 
     public int getX() { return x; }
     public int getY() { return y; }
     public TileType getType() { return type; }
     public void setType(TileType type) { this.type = type; }
+    
+    public boolean hasStop() { return hasStop; }
+    public void setStop(boolean stop) { this.hasStop = stop; }
+    
     public boolean isPassable() { return type != TileType.WATER; }
+    public boolean isRoad() { return type == TileType.ROAD; }
 }

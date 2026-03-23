@@ -76,6 +76,66 @@ public class GameMap {
         return true;
     }
 
+    // Road demolition
+    public boolean canDemolishRoad(int x, int y) {
+        if (!inBounds(x, y)) return false;
+        Tile tile = tiles[x][y];
+        // Can only demolish roads that don't have stops on them
+        return tile.getType() == TileType.ROAD && !tile.hasStop();
+    }
+
+    public boolean demolishRoad(int x, int y) {
+        if (!canDemolishRoad(x, y)) return false;
+        tiles[x][y].setType(TileType.EMPTY);
+        return true;
+    }
+
+    // Stop placement and removal
+    public boolean canPlaceStop(int x, int y) {
+        if (!inBounds(x, y)) return false;
+        Tile tile = tiles[x][y];
+        
+        // Must be a road tile without a stop
+        if (tile.getType() != TileType.ROAD || tile.hasStop()) {
+            return false;
+        }
+        
+        // Must be adjacent to a city or facility
+        return isAdjacentToCityOrFacility(x, y);
+    }
+
+    public boolean placeStop(int x, int y) {
+        if (!canPlaceStop(x, y)) return false;
+        tiles[x][y].setStop(true);
+        return true;
+    }
+
+    public boolean removeStop(int x, int y) {
+        if (!inBounds(x, y)) return false;
+        Tile tile = tiles[x][y];
+        if (tile.getType() == TileType.ROAD && tile.hasStop()) {
+            tile.setStop(false);
+            return true;
+        }
+        return false;
+    }
+
+    // Helper method to check if a tile is adjacent to a city or facility
+    private boolean isAdjacentToCityOrFacility(int x, int y) {
+        int[][] directions = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
+        for (int[] dir : directions) {
+            int nx = x + dir[0];
+            int ny = y + dir[1];
+            if (inBounds(nx, ny)) {
+                TileType type = tiles[nx][ny].getType();
+                if (type == TileType.CITY || type == TileType.FACILITY) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public boolean inBounds(int x, int y) {
         return x >= 0 && x < width && y >= 0 && y < height;
     }
