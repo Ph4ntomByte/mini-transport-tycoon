@@ -1,5 +1,6 @@
 package hu.elte.cssr.controller;
 
+import hu.elte.cssr.model.Economy;
 import hu.elte.cssr.model.GameMap;
 import hu.elte.cssr.model.GameSpeed;
 import hu.elte.cssr.model.MapSize;
@@ -14,11 +15,12 @@ public class GameController {
     private static final int STARTING_CAPITAL = 50_000;
 
     private GameMap gameMap;
+    private Economy economy;
     private TimeManager timeManager;
     private GameView currentGameView;
     private AnimationTimer gameLoop;
     private long lastFrameNanos;
-    private int capital = STARTING_CAPITAL;
+
 
     public void showMainMenu(Stage stage) {
         stopGameLoop();
@@ -42,11 +44,13 @@ public class GameController {
     public void startNewGame(Stage stage, MapSize size) {
         stopGameLoop();
 
-        capital = STARTING_CAPITAL;
+        this.economy = new Economy(STARTING_CAPITAL);
         gameMap = new GameMap(size.width, size.height);
+        GameView view = new GameView(stage, this, gameMap, economy);
+        stage.setScene(view.createScene());
         timeManager = new TimeManager();
 
-        currentGameView = new GameView(stage, this, gameMap);
+        currentGameView = new GameView(stage, this, gameMap, economy);
         stage.setScene(currentGameView.createScene());
         stage.setTitle("Mini Transport Tycoon — Playing");
         stage.show();
@@ -99,7 +103,7 @@ public class GameController {
     private void refreshGameHud() {
         if (currentGameView != null && timeManager != null) {
             currentGameView.updateTopBar(
-                    "Capital: $" + String.format("%,d", capital),
+                    "Capital: $" + String.format("%,d", economy.getCapital()),
                     timeManager.getSpeedText(),
                     timeManager.getTimeText()
             );
@@ -143,6 +147,6 @@ public class GameController {
     }
 
     public int getCapital() {
-        return capital;
+        return getCapital();
     }
 }
