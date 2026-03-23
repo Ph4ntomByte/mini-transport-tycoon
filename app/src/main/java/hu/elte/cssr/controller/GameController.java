@@ -20,7 +20,7 @@ public class GameController {
     private GameView currentGameView;
     private AnimationTimer gameLoop;
     private long lastFrameNanos;
-    private int capital = STARTING_CAPITAL;
+
 
     public void showMainMenu(Stage stage) {
         stopGameLoop();
@@ -44,10 +44,8 @@ public class GameController {
     public void startNewGame(Stage stage, MapSize size) {
         stopGameLoop();
 
-        this.economy = new Economy();
-        capital = (int) economy.getCapital();
+        this.economy = new Economy(STARTING_CAPITAL);
         gameMap = new GameMap(size.width, size.height);
-        economy = new Economy();
         GameView view = new GameView(stage, this, gameMap, economy);
         stage.setScene(view.createScene());
         timeManager = new TimeManager();
@@ -105,7 +103,7 @@ public class GameController {
     private void refreshGameHud() {
         if (currentGameView != null && timeManager != null) {
             currentGameView.updateTopBar(
-                    "Capital: $" + String.format("%,d", capital),
+                    "Capital: $" + String.format("%,d", economy.getCapital()),
                     timeManager.getSpeedText(),
                     timeManager.getTimeText()
             );
@@ -149,6 +147,6 @@ public class GameController {
     }
 
     public int getCapital() {
-        return capital;
+        return getCapital();
     }
 }
