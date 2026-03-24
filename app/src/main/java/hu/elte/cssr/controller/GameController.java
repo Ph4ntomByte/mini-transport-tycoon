@@ -54,8 +54,6 @@ public class GameController {
 
         this.economy = new Economy(STARTING_CAPITAL);
         gameMap = new GameMap(size.width, size.height);
-        GameView view = new GameView(stage, this, gameMap, economy);
-        stage.setScene(view.createScene());
         timeManager = new TimeManager();
 
         currentGameView = new GameView(stage, this, gameMap, economy);

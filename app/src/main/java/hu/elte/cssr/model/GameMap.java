@@ -115,14 +115,7 @@ public class GameMap {
     public boolean canPlaceStop(int x, int y) {
         if (!inBounds(x, y)) return false;
         Tile tile = tiles[x][y];
-        
-        // Must be a road tile without a stop
-        if (tile.getType() != TileType.ROAD || tile.hasStop()) {
-            return false;
-        }
-        
-        // Must be adjacent to a city or facility
-        return isAdjacentToCityOrFacility(x, y);
+        return tile.getType() == TileType.ROAD && !tile.hasStop();
     }
 
     public boolean placeStop(int x, int y) {
