@@ -1,0 +1,40 @@
+package hu.elte.cssr.model;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class CityManager {
+    private final List<City> cities;
+
+    public CityManager() {
+        this.cities = new ArrayList<>();
+    }
+
+    public void addCity(City city) {
+        if (!cities.contains(city)) {
+            cities.add(city);
+        }
+    }
+
+    public void removeCity(City city) {
+        cities.remove(city);
+    }
+
+    public List<City> getCities() {
+        return cities;
+    }
+
+    public void updateAll(float deltaTime) {
+        for (City city : cities) {
+            city.update(deltaTime);
+        }
+    }
+
+    public void processCityGrowth() {
+        for (City city : cities) {
+            if (city.getDeliveryCount() > 10) {
+                city.grow();
+            }
+        }
+    }
+}
