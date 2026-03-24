@@ -3,8 +3,10 @@ package hu.elte.cssr.view;
 import hu.elte.cssr.controller.GameController;
 import hu.elte.cssr.model.Economy;
 import hu.elte.cssr.model.GameMap;
+import hu.elte.cssr.model.Route;
 import hu.elte.cssr.model.Tile;
 import hu.elte.cssr.model.TileType;
+import hu.elte.cssr.model.Vehicle;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -14,6 +16,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
 import javafx.scene.text.TextAlignment;
 import javafx.stage.Stage;
 
@@ -49,6 +52,9 @@ public class GameView {
     private Tool selectedTool = Tool.NONE;
     private Button buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn;
 
+    private VBox routesListBox;
+    private VBox vehiclesListBox;
+
     public GameView(Stage stage, GameController controller, GameMap gameMap, Economy economy) {
         this.stage = stage;
         this.controller = controller;
@@ -59,7 +65,9 @@ public class GameView {
     public Scene createScene() {
         BorderPane root = new BorderPane();
         root.setTop(buildTopBar());
+        root.setLeft(buildLeftToolPanel());
         root.setCenter(buildMapArea());
+        root.setRight(buildRightInfoPanel());
         root.setBottom(buildStatusBar());
 
         stage.setMinWidth(1024);
@@ -84,29 +92,11 @@ public class GameView {
         x4.setOnAction(e -> controller.setVeryFastSpeed());
         menu.setOnAction(e -> controller.showMainMenu(stage));
 
-        buildRoadBtn = new Button("Build Road\n($5K)");
-        buildRoadBtn.setStyle("-fx-padding: 8; -fx-font-size: 10;");
-        buildRoadBtn.setOnAction(e -> selectTool(Tool.BUILD_ROAD));
-
-        demolishRoadBtn = new Button("Demolish Road\n(+$2.5K)");
-        demolishRoadBtn.setStyle("-fx-padding: 8; -fx-font-size: 10;");
-        demolishRoadBtn.setOnAction(e -> selectTool(Tool.DEMOLISH_ROAD));
-
-        placeStopBtn = new Button("Place Stop\n($10K)");
-        placeStopBtn.setStyle("-fx-padding: 8; -fx-font-size: 10;");
-        placeStopBtn.setOnAction(e -> selectTool(Tool.PLACE_STOP));
-
-        removeStopBtn = new Button("Remove Stop\n(+$5K)");
-        removeStopBtn.setStyle("-fx-padding: 8; -fx-font-size: 10;");
-        removeStopBtn.setOnAction(e -> selectTool(Tool.REMOVE_STOP));
-
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         HBox bar = new HBox(
                 10,
-                buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn,
-                new Label("|"),
                 capitalLabel,
                 new Label("|"),
                 speedLabel,
@@ -124,12 +114,109 @@ public class GameView {
         return bar;
     }
 
+    private VBox buildLeftToolPanel() {
+        Label header = new Label("TOOLS");
+        header.setFont(Font.font("System", FontWeight.BOLD, 12));
+        header.setStyle("-fx-padding: 6 0 4 0;");
+
+        buildRoadBtn    = makeToolButton("Build Road\n($5K)",      Tool.BUILD_ROAD);
+        demolishRoadBtn = makeToolButton("Demolish Road\n(+$2.5K)", Tool.DEMOLISH_ROAD);
+        placeStopBtn    = makeToolButton("Place Stop\n($10K)",     Tool.PLACE_STOP);
+        removeStopBtn   = makeToolButton("Remove Stop\n(+$5K)",    Tool.REMOVE_STOP);
+
+        VBox panel = new VBox(6, header, buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn);
+        panel.setStyle("-fx-padding: 8; -fx-background-color: #d4d4d4; -fx-border-color: #999; -fx-border-width: 0 1 0 0;");
+        panel.setPrefWidth(120);
+
+        for (javafx.scene.Node node : new javafx.scene.Node[]{buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn}) {
+            ((Button) node).setMaxWidth(Double.MAX_VALUE);
+        }
+
+        return panel;
+    }
+
+    private Button makeToolButton(String text, Tool tool) {
+        Button btn = new Button(text);
+        btn.setStyle("-fx-padding: 8; -fx-font-size: 10;");
+        btn.setOnAction(e -> selectTool(tool));
+        return btn;
+    }
+
+    private VBox buildRightInfoPanel() {
+        Label routesHeader = new Label("ROUTES");
+        routesHeader.setFont(Font.font("System", FontWeight.BOLD, 12));
+        routesHeader.setStyle("-fx-padding: 6 0 4 0;");
+
+        routesListBox = new VBox(4);
+        routesListBox.setStyle("-fx-padding: 0 0 8 0;");
+
+        Label vehiclesHeader = new Label("VEHICLES");
+        vehiclesHeader.setFont(Font.font("System", FontWeight.BOLD, 12));
+        vehiclesHeader.setStyle("-fx-padding: 6 0 4 0;");
+
+        vehiclesListBox = new VBox(4);
+
+        VBox panel = new VBox(4, routesHeader, routesListBox, vehiclesHeader, vehiclesListBox);
+        panel.setStyle("-fx-padding: 8; -fx-background-color: #d4d4d4; -fx-border-color: #999; -fx-border-width: 0 0 0 1;");
+        panel.setPrefWidth(160);
+
+        refreshRightPanel();
+        return panel;
+    }
+
+    private void refreshRightPanel() {
+        routesListBox.getChildren().clear();
+        vehiclesListBox.getChildren().clear();
+
+        java.util.List<Route> routes = gameMap.getRoutes();
+        if (routes.isEmpty()) {
+            routesListBox.getChildren().add(makeInfoLabel("No routes"));
+        } else {
+            for (int i = 0; i < routes.size(); i++) {
+                Route r = routes.get(i);
+                String vInfo = r.getAssignedVehicle() != null
+                        ? " [V#" + r.getAssignedVehicle().getId() + "]"
+                        : " [no vehicle]";
+                routesListBox.getChildren().add(makeInfoLabel("Route " + (i + 1) + vInfo));
+                routesListBox.getChildren().add(makeInfoLabel("  " + r.getStops().size() + " stops", true));
+            }
+        }
+
+        boolean anyVehicle = false;
+        for (Route r : routes) {
+            Vehicle v = r.getAssignedVehicle();
+            if (v != null) {
+                anyVehicle = true;
+                String cargo = v.getCargo() + "/" + v.getCapacity();
+                vehiclesListBox.getChildren().add(makeInfoLabel("V#" + v.getId() + " cargo:" + cargo));
+            }
+        }
+        if (!anyVehicle) {
+            vehiclesListBox.getChildren().add(makeInfoLabel("No vehicles"));
+        }
+    }
+
+    private Label makeInfoLabel(String text) {
+        return makeInfoLabel(text, false);
+    }
+
+    private Label makeInfoLabel(String text, boolean secondary) {
+        Label lbl = new Label(text);
+        lbl.setWrapText(true);
+        lbl.setStyle(secondary
+                ? "-fx-font-size: 10; -fx-text-fill: #555;"
+                : "-fx-font-size: 10;");
+        return lbl;
+    }
+
     private void selectTool(Tool tool) {
         selectedTool = tool;
-        buildRoadBtn.setStyle(tool == Tool.BUILD_ROAD ? "-fx-padding: 8; -fx-font-size: 10; -fx-base: #4CAF50;" : "-fx-padding: 8; -fx-font-size: 10;");
-        demolishRoadBtn.setStyle(tool == Tool.DEMOLISH_ROAD ? "-fx-padding: 8; -fx-font-size: 10; -fx-base: #4CAF50;" : "-fx-padding: 8; -fx-font-size: 10;");
-        placeStopBtn.setStyle(tool == Tool.PLACE_STOP ? "-fx-padding: 8; -fx-font-size: 10; -fx-base: #4CAF50;" : "-fx-padding: 8; -fx-font-size: 10;");
-        removeStopBtn.setStyle(tool == Tool.REMOVE_STOP ? "-fx-padding: 8; -fx-font-size: 10; -fx-base: #4CAF50;" : "-fx-padding: 8; -fx-font-size: 10;");
+        String normal   = "-fx-padding: 8; -fx-font-size: 10;";
+        String selected = "-fx-padding: 8; -fx-font-size: 10; -fx-base: #4CAF50;";
+        buildRoadBtn.setStyle(tool    == Tool.BUILD_ROAD    ? selected : normal);
+        demolishRoadBtn.setStyle(tool == Tool.DEMOLISH_ROAD ? selected : normal);
+        placeStopBtn.setStyle(tool    == Tool.PLACE_STOP    ? selected : normal);
+        removeStopBtn.setStyle(tool   == Tool.REMOVE_STOP   ? selected : normal);
     }
 
     private ScrollPane buildMapArea() {
@@ -182,6 +269,7 @@ public class GameView {
         capitalLabel.setText(capitalText);
         speedLabel.setText(speedText);
         timeLabel.setText(timeText);
+        refreshRightPanel();
     }
 
     public void redrawMap() {
