@@ -50,7 +50,7 @@ class StopTest {
         stop.loadGoods(GoodsType.WOOD, 3);
         assertEquals(5, stop.getWaitingGoods(GoodsType.IRON_ORE));
         assertEquals(3, stop.getWaitingGoods(GoodsType.WOOD));
-        assertEquals(0, stop.getWaitingGoods(GoodsType.FOOD));
+        assertEquals(0, stop.getWaitingGoods(GoodsType.COAL));
     }
 
     @Test

@@ -6,7 +6,7 @@ public enum GoodsType {
     STEEL(100),
     PAPER(100),
     COAL(100),
-    PASSENGER(100);
+    PASSENGERS(100);
 
     public final float fee;
 
