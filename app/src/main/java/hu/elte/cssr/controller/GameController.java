@@ -109,7 +109,7 @@ public class GameController {
     private void refreshGameHud() {
         if (currentGameView != null && timeManager != null) {
             currentGameView.updateTopBar(
-                    "Capital: $" + String.format("%,d", economy.getCapital()),
+                    "Capital: $" + String.format("%,.0f", economy.getCapital()),
                     timeManager.getSpeedText(),
                     timeManager.getTimeText()
             );
@@ -152,17 +152,17 @@ public class GameController {
         return timeManager;
     }
 
-    public int getCapital() {
-        return getCapital();
+    public float getCapital() {
+        return economy.getCapital();
     }
 
     // Road building with cost management
     public boolean buildRoad(int x, int y) {
         if (!gameMap.canBuildRoad(x, y)) return false;
-        if (capital < ROAD_BUILD_COST) return false;
+        if (economy.getCapital() < ROAD_BUILD_COST) return false;
 
         if (gameMap.buildRoad(x, y)) {
-            capital -= ROAD_BUILD_COST;
+            economy.deductCost(ROAD_BUILD_COST);
             refreshGameHud();
             return true;
         }
@@ -174,7 +174,7 @@ public class GameController {
         if (!gameMap.canDemolishRoad(x, y)) return false;
 
         if (gameMap.demolishRoad(x, y)) {
-            capital += ROAD_DEMOLISH_REFUND;
+            economy.addIncome(ROAD_DEMOLISH_REFUND);
             refreshGameHud();
             return true;
         }
@@ -184,10 +184,10 @@ public class GameController {
     // Stop placement with cost management
     public boolean placeStop(int x, int y) {
         if (!gameMap.canPlaceStop(x, y)) return false;
-        if (capital < STOP_BUILD_COST) return false;
+        if (economy.getCapital() < STOP_BUILD_COST) return false;
 
         if (gameMap.placeStop(x, y)) {
-            capital -= STOP_BUILD_COST;
+            economy.deductCost(STOP_BUILD_COST);
             refreshGameHud();
             return true;
         }
@@ -197,13 +197,13 @@ public class GameController {
     // Stop removal with refund
     public boolean removeStop(int x, int y) {
         if (!gameMap.removeStop(x, y)) return false;
-        capital += STOP_DEMOLISH_REFUND;
+        economy.addIncome(STOP_DEMOLISH_REFUND);
         refreshGameHud();
         return true;
     }
 
     public boolean canBuildRoad(int x, int y) {
-        return capital >= ROAD_BUILD_COST && gameMap.canBuildRoad(x, y);
+        return economy.getCapital() >= ROAD_BUILD_COST && gameMap.canBuildRoad(x, y);
     }
 
     public boolean canDemolishRoad(int x, int y) {
@@ -211,7 +211,7 @@ public class GameController {
     }
 
     public boolean canPlaceStop(int x, int y) {
-        return capital >= STOP_BUILD_COST && gameMap.canPlaceStop(x, y);
+        return economy.getCapital() >= STOP_BUILD_COST && gameMap.canPlaceStop(x, y);
     }
 
     public boolean canRemoveStop(int x, int y) {
