@@ -13,10 +13,12 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
+import javafx.scene.text.TextAlignment;
 import javafx.stage.Stage;
 
 public class GameView {
-    private static final int TILE_SIZE = 24;
+    private static final int TILE_SIZE = 32;
 
     private enum Tool {
         NONE("None", ""),
@@ -47,8 +49,6 @@ public class GameView {
     private Tool selectedTool = Tool.NONE;
     private Button buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn;
 
-
-
     public GameView(Stage stage, GameController controller, GameMap gameMap, Economy economy) {
         this.stage = stage;
         this.controller = controller;
@@ -61,7 +61,12 @@ public class GameView {
         root.setTop(buildTopBar());
         root.setCenter(buildMapArea());
         root.setBottom(buildStatusBar());
-        return new Scene(root, 900, 620);
+
+        stage.setMinWidth(1024);
+        stage.setMinHeight(640);
+        stage.setMaximized(true);
+
+        return new Scene(root, 1280, 720);
     }
 
     private HBox buildTopBar() {
@@ -79,7 +84,6 @@ public class GameView {
         x4.setOnAction(e -> controller.setVeryFastSpeed());
         menu.setOnAction(e -> controller.showMainMenu(stage));
 
-        // Tool buttons
         buildRoadBtn = new Button("Build Road\n($5K)");
         buildRoadBtn.setStyle("-fx-padding: 8; -fx-font-size: 10;");
         buildRoadBtn.setOnAction(e -> selectTool(Tool.BUILD_ROAD));
@@ -122,7 +126,6 @@ public class GameView {
 
     private void selectTool(Tool tool) {
         selectedTool = tool;
-        // Update button styles
         buildRoadBtn.setStyle(tool == Tool.BUILD_ROAD ? "-fx-padding: 8; -fx-font-size: 10; -fx-base: #4CAF50;" : "-fx-padding: 8; -fx-font-size: 10;");
         demolishRoadBtn.setStyle(tool == Tool.DEMOLISH_ROAD ? "-fx-padding: 8; -fx-font-size: 10; -fx-base: #4CAF50;" : "-fx-padding: 8; -fx-font-size: 10;");
         placeStopBtn.setStyle(tool == Tool.PLACE_STOP ? "-fx-padding: 8; -fx-font-size: 10; -fx-base: #4CAF50;" : "-fx-padding: 8; -fx-font-size: 10;");
@@ -130,7 +133,7 @@ public class GameView {
     }
 
     private ScrollPane buildMapArea() {
-        int canvasW = gameMap.getWidth() * TILE_SIZE;
+        int canvasW = gameMap.getWidth()  * TILE_SIZE;
         int canvasH = gameMap.getHeight() * TILE_SIZE;
 
         mapCanvas = new Canvas(canvasW, canvasH);
@@ -147,33 +150,25 @@ public class GameView {
             int tx = (int) (e.getX() / TILE_SIZE);
             int ty = (int) (e.getY() / TILE_SIZE);
 
-            boolean actionSuccessful = false;
+            boolean ok = false;
             switch (selectedTool) {
-                case BUILD_ROAD:
-                    actionSuccessful = controller.buildRoad(tx, ty);
-                    break;
-                case DEMOLISH_ROAD:
-                    actionSuccessful = controller.demolishRoad(tx, ty);
-                    break;
-                case PLACE_STOP:
-                    actionSuccessful = controller.placeStop(tx, ty);
-                    break;
-                case REMOVE_STOP:
-                    actionSuccessful = controller.removeStop(tx, ty);
-                    break;
-                default:
-                    break;
+                case BUILD_ROAD    -> ok = controller.buildRoad(tx, ty);
+                case DEMOLISH_ROAD -> ok = controller.demolishRoad(tx, ty);
+                case PLACE_STOP    -> ok = controller.placeStop(tx, ty);
+                case REMOVE_STOP   -> ok = controller.removeStop(tx, ty);
+                default            -> {}
             }
-
-            if (actionSuccessful) {
-                drawMap(mapCanvas.getGraphicsContext2D());
-            }
+            if (ok) redrawMap();
         });
 
         Pane pane = new Pane(mapCanvas);
+        pane.setMinSize(canvasW, canvasH);
+        pane.setMaxSize(canvasW, canvasH);
+
         ScrollPane scroll = new ScrollPane(pane);
         scroll.setFitToWidth(false);
         scroll.setFitToHeight(false);
+        scroll.setStyle("-fx-background-color: #1e1e1e;");
         return scroll;
     }
 
@@ -196,34 +191,97 @@ public class GameView {
     }
 
     private void drawMap(GraphicsContext gc) {
+        gc.setTextAlign(TextAlignment.CENTER);
+
         for (int x = 0; x < gameMap.getWidth(); x++) {
             for (int y = 0; y < gameMap.getHeight(); y++) {
                 Tile tile = gameMap.getTile(x, y);
-                
-                // Draw base tile color
-                if (tile.hasStop() && tile.getType() == TileType.ROAD) {
-                    gc.setFill(Color.YELLOW); // Show stops as yellow on roads
-                } else {
-                    gc.setFill(colorFor(tile.getType()));
-                }
-                
-                gc.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
-                gc.setStroke(Color.LIGHTGRAY);
-                gc.strokeRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                double px = x * TILE_SIZE;
+                double py = y * TILE_SIZE;
+
+                drawTile(gc, tile, px, py);
+
+                gc.setStroke(Color.rgb(0, 0, 0, 0.12));
+                gc.setLineWidth(1);
+                gc.strokeRect(px, py, TILE_SIZE, TILE_SIZE);
             }
         }
     }
 
-    private Color colorFor(TileType type) {
-        return switch (type) {
-            case ROAD     -> Color.GRAY;
-            case CITY     -> Color.STEELBLUE;
-            case FACILITY -> Color.SIENNA;
-            case WATER    -> Color.CORNFLOWERBLUE;
-            case FOREST   -> Color.FORESTGREEN;
-            case STOP     -> Color.YELLOW;
-            case GARAGE   -> Color.ORANGE;
-            default       -> Color.LIGHTGREEN;
-        };
+    private void drawTile(GraphicsContext gc, Tile tile, double px, double py) {
+        TileType type = tile.getType();
+        double cx = px + TILE_SIZE / 2.0;
+        double cy = py + TILE_SIZE / 2.0;
+
+        switch (type) {
+            case ROAD -> {
+                gc.setFill(Color.rgb(100, 100, 100));
+                gc.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                gc.setStroke(Color.rgb(220, 220, 220, 0.7));
+                gc.setLineWidth(1);
+                gc.strokeLine(cx, py + 4, cx, py + TILE_SIZE - 4);
+            }
+            case CITY -> {
+                gc.setFill(Color.rgb(70, 130, 180));
+                gc.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                gc.setFill(Color.rgb(200, 230, 255));
+                gc.fillRect(px + 4,  py + 11, 7,  10);
+                gc.fillRect(px + 13, py + 7,  6,  14);
+                gc.fillRect(px + 21, py + 14, 7,  7);
+            }
+            case FACILITY -> {
+                gc.setFill(Color.rgb(139, 90, 43));
+                gc.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                gc.setFill(Color.rgb(210, 160, 100));
+                gc.fillRect(px + 5,  py + 14, 18, 10);
+                gc.fillRect(px + 8,  py + 8,  4,  7);
+                gc.fillRect(px + 18, py + 5,  4,  10);
+            }
+            case FOREST -> {
+                gc.setFill(Color.rgb(34, 100, 34));
+                gc.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                gc.setFill(Color.rgb(60, 160, 60));
+                gc.fillPolygon(
+                    new double[]{cx - 8, cx - 1, cx - 14},
+                    new double[]{py + 22, py + 8, py + 22}, 3);
+                gc.fillPolygon(
+                    new double[]{cx + 8, cx + 14, cx + 1},
+                    new double[]{py + 22, py + 8, py + 22}, 3);
+            }
+            case WATER -> {
+                gc.setFill(Color.rgb(65, 105, 225));
+                gc.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                gc.setStroke(Color.rgb(135, 180, 255, 0.8));
+                gc.setLineWidth(2);
+                gc.strokeLine(px + 4,  cy - 3, px + 13, cy - 6);
+                gc.strokeLine(px + 15, cy - 3, px + 27, cy - 6);
+                gc.strokeLine(px + 4,  cy + 4, px + 13, cy + 1);
+                gc.strokeLine(px + 15, cy + 4, px + 27, cy + 1);
+            }
+            case GARAGE -> {
+                gc.setFill(Color.rgb(220, 140, 0));
+                gc.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                gc.setFill(Color.WHITE);
+                gc.setFont(Font.font("Monospace", 11));
+                gc.fillText("G", cx, cy + 4);
+            }
+            default -> {  // EMPTY
+                gc.setFill(Color.rgb(144, 200, 100));
+                gc.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            }
+        }
+
+        if (tile.hasStop() && type == TileType.ROAD) {
+            gc.setFill(Color.YELLOW);
+            gc.fillOval(px + 7, py + 7, TILE_SIZE - 14, TILE_SIZE - 14);
+            gc.setStroke(Color.DARKORANGE);
+            gc.setLineWidth(1.5);
+            gc.strokeOval(px + 7, py + 7, TILE_SIZE - 14, TILE_SIZE - 14);
+            gc.setFill(Color.BLACK);
+            gc.setFont(Font.font("Monospace", 10));
+            gc.fillText("S", cx, cy + 4);
+        }
+
+        gc.setLineWidth(1);
     }
 }
