@@ -1,6 +1,7 @@
 package hu.elte.cssr.model;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
@@ -15,6 +16,8 @@ public class GameMap {
     private final Map<Tile, Road> roads;
     private final List<Stop> stops;
     private final List<Route> routes;
+    private final List<City> cities;
+    private final List<IndustrialFacility> facilities;
 
     public GameMap(int width, int height) {
         this.width = width;
@@ -23,6 +26,8 @@ public class GameMap {
         this.roads = new HashMap<>();
         this.stops = new ArrayList<>();
         this.routes = new ArrayList<>();
+        this.cities = new ArrayList<>();
+        this.facilities = new ArrayList<>();
         for (int x = 0; x < width; x++)
             for (int y = 0; y < height; y++)
                 tiles[x][y] = new Tile(x, y);
@@ -30,18 +35,34 @@ public class GameMap {
     }
 
     private void placeCitiesAndFacilities() {
-        placeEntity(2, 2, 3, 3, TileType.CITY);
-        placeEntity(10, 2, 3, 3, TileType.CITY);
-        placeEntity(2, 10, 3, 3, TileType.CITY);
-        placeEntity(6, 6, 2, 2, TileType.FACILITY);
-        placeEntity(12, 8, 2, 2, TileType.FACILITY);
-        placeEntity(4, 14, 2, 2, TileType.FACILITY);
+        placeCity(2, 2, 3, 3, "Northville", 500);
+        placeCity(10, 2, 3, 3, "Eastburg", 750);
+        placeCity(2, 10, 3, 3, "Southton", 600);
+        placeFacility(6, 6, 2, 2, "Iron Mine", GoodsType.IRON_ORE, new ArrayList<>(), 100, 5, 0);
+        placeFacility(12, 8, 2, 2, "Sawmill", GoodsType.WOOD, new ArrayList<>(), 100, 5, 0);
+        placeFacility(4, 14, 2, 2, "Steel Works", GoodsType.STEEL, Arrays.asList(GoodsType.IRON_ORE, GoodsType.COAL), 100, 3, 2);
     }
 
-    private void placeEntity(int startX, int startY, int w, int h, TileType type) {
-        for (int x = startX; x < startX + w && x < width; x++)
-            for (int y = startY; y < startY + h && y < height; y++)
-                tiles[x][y].setType(type);
+    private void placeCity(int startX, int startY, int w, int h, String name, int population) {
+        City city = new City(name, population);
+        for (int x = startX; x < startX + w && x < width; x++) {
+            for (int y = startY; y < startY + h && y < height; y++) {
+                tiles[x][y].setType(TileType.CITY);
+                city.addOccupiedTile(tiles[x][y]);
+            }
+        }
+        cities.add(city);
+    }
+
+    private void placeFacility(int startX, int startY, int w, int h, String name, GoodsType produces, List<GoodsType> consumes, int maxStock, int productionRate, int consumptionRate) {
+        IndustrialFacility facility = new IndustrialFacility(name, produces, consumes, maxStock, productionRate, consumptionRate);
+        for (int x = startX; x < startX + w && x < width; x++) {
+            for (int y = startY; y < startY + h && y < height; y++) {
+                tiles[x][y].setType(TileType.FACILITY);
+                facility.addOccupiedTile(tiles[x][y]);
+            }
+        }
+        facilities.add(facility);
     }
 
     public Tile getTile(int x, int y) {
@@ -229,4 +250,6 @@ public class GameMap {
 
     public int getWidth() { return width; }
     public int getHeight() { return height; }
+    public List<City> getCities() { return cities; }
+    public List<IndustrialFacility> getFacilities() { return facilities; }
 }
