@@ -1,8 +1,10 @@
 package hu.elte.cssr.controller;
 
+import hu.elte.cssr.model.City;
 import hu.elte.cssr.model.Economy;
 import hu.elte.cssr.model.GameMap;
 import hu.elte.cssr.model.GameSpeed;
+import hu.elte.cssr.model.IndustrialFacility;
 import hu.elte.cssr.model.MapSize;
 import hu.elte.cssr.model.TimeManager;
 import hu.elte.cssr.model.Tile;
@@ -102,8 +104,13 @@ public class GameController {
     }
 
     private void updateSimulationTick() {
-        // Placeholder for future simulation systems:
-        // vehicles, economy, city growth, forests, traffic lights, etc.
+        float deltaTime = TimeManager.TICK_DURATION_SECONDS;
+        for (City city : gameMap.getCities()) {
+            city.update(deltaTime);
+        }
+        for (IndustrialFacility facility : gameMap.getFacilities()) {
+            facility.update(deltaTime);
+        }
     }
 
     private void refreshGameHud() {
