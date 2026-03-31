@@ -1,38 +1,41 @@
 package hu.elte.cssr.controller;
 
-import hu.elte.cssr.model.City;
-import hu.elte.cssr.model.Economy;
-import hu.elte.cssr.model.GameMap;
-import hu.elte.cssr.model.GameSpeed;
-import hu.elte.cssr.model.IndustrialFacility;
-import hu.elte.cssr.model.MapSize;
-import hu.elte.cssr.model.TimeManager;
-import hu.elte.cssr.model.Tile;
-import hu.elte.cssr.model.TileType;
+import hu.elte.cssr.model.*;
 import hu.elte.cssr.view.GameView;
 import hu.elte.cssr.view.MainMenuView;
 import hu.elte.cssr.view.NewGameSetupView;
 import javafx.animation.AnimationTimer;
 import javafx.stage.Stage;
 
+import java.util.List;
+
 public class GameController {
-    private static final int STARTING_CAPITAL = 50_000;
-    private static final int ROAD_BUILD_COST = 5_000;
-    private static final int ROAD_DEMOLISH_REFUND = 2_500;
-    private static final int STOP_BUILD_COST = 10_000;
-    private static final int STOP_DEMOLISH_REFUND = 5_000;
 
-    private GameMap gameMap;
-    private Economy economy;
-    private TimeManager timeManager;
-    private GameView currentGameView;
+    // ── Build costs ─────────────────────────────────────────────────────────
+    private static final int STARTING_CAPITAL    = 500_000;
+    private static final int ROAD_BUILD_COST     = 5_000;
+    private static final int ROAD_DEMOLISH_REFUND= 2_500;
+    private static final int STOP_BUILD_COST     = 10_000;
+    private static final int STOP_DEMOLISH_REFUND= 5_000;
+
+    // ── Vehicle purchase prices ──────────────────────────────────────────────
+    public static final int MINI_BUS_COST    = 15_000;
+    public static final int COACH_BUS_COST   = 40_000;
+    public static final int SMALL_TRUCK_COST = 12_000;
+    public static final int LARGE_TRUCK_COST = 35_000;
+
+    // ── State ────────────────────────────────────────────────────────────────
+    private GameMap        gameMap;
+    private Economy        economy;
+    private TimeManager    timeManager;
+    private VehicleManager vehicleManager;
+    private GameView       currentGameView;
     private AnimationTimer gameLoop;
-    private long lastFrameNanos;
+    private long           lastFrameNanos;
 
-
+    // ── Navigation ───────────────────────────────────────────────────────────
     public void showMainMenu(Stage stage) {
         stopGameLoop();
-
         MainMenuView view = new MainMenuView(stage, this);
         stage.setScene(view.createScene());
         stage.setTitle("Mini Transport Tycoon");
@@ -40,7 +43,6 @@ public class GameController {
     }
 
     public void showNewGameSetup(Stage stage) {
-        MainMenuView unused = null; // keep style simple, no effect
         NewGameSetupView view = new NewGameSetupView(stage, this);
         stage.setScene(view.createScene());
     }
@@ -51,10 +53,10 @@ public class GameController {
 
     public void startNewGame(Stage stage, MapSize size) {
         stopGameLoop();
-
-        this.economy = new Economy(STARTING_CAPITAL);
-        gameMap = new GameMap(size.width, size.height);
-        timeManager = new TimeManager();
+        this.economy        = new Economy(STARTING_CAPITAL);
+        this.gameMap        = new GameMap(size.width, size.height);
+        this.timeManager    = new TimeManager();
+        this.vehicleManager = new VehicleManager();
 
         currentGameView = new GameView(stage, this, gameMap, economy);
         stage.setScene(currentGameView.createScene());
@@ -65,141 +67,75 @@ public class GameController {
         startGameLoop();
     }
 
+    // ── Game loop ─────────────────────────────────────────────────────────────
     private void startGameLoop() {
         lastFrameNanos = 0L;
-
         gameLoop = new AnimationTimer() {
             @Override
             public void handle(long now) {
-                if (lastFrameNanos == 0L) {
-                    lastFrameNanos = now;
-                    return;
-                }
-
-                float deltaSeconds = (now - lastFrameNanos) / 1_000_000_000.0f;
+                if (lastFrameNanos == 0L) { lastFrameNanos = now; return; }
+                float delta = (now - lastFrameNanos) / 1_000_000_000.0f;
                 lastFrameNanos = now;
-
-                timeManager.update(deltaSeconds);
-
+                timeManager.update(delta);
                 int ticks = timeManager.consumeReadyTicks();
-                for (int i = 0; i < ticks; i++) {
-                    updateSimulationTick();
-                }
-
+                for (int i = 0; i < ticks; i++) updateSimulationTick();
                 refreshGameHud();
             }
         };
-
         gameLoop.start();
     }
 
     private void stopGameLoop() {
-        if (gameLoop != null) {
-            gameLoop.stop();
-            gameLoop = null;
-        }
+        if (gameLoop != null) { gameLoop.stop(); gameLoop = null; }
         lastFrameNanos = 0L;
     }
 
     private void updateSimulationTick() {
-        float deltaTime = TimeManager.TICK_DURATION_SECONDS;
-        for (City city : gameMap.getCities()) {
-            city.update(deltaTime);
-        }
-        for (IndustrialFacility facility : gameMap.getFacilities()) {
-            facility.update(deltaTime);
-        }
+        float dt = TimeManager.TICK_DURATION_SECONDS;
+        for (City              c : gameMap.getCities())     c.update(dt);
+        for (IndustrialFacility f : gameMap.getFacilities()) f.update(dt);
+        vehicleManager.updateAll(dt, gameMap);
+        if (currentGameView != null) currentGameView.redrawMap();
     }
 
     private void refreshGameHud() {
         if (currentGameView != null && timeManager != null) {
             currentGameView.updateTopBar(
-                    "Capital: $" + String.format("%,.0f", economy.getCapital()),
-                    timeManager.getSpeedText(),
-                    timeManager.getTimeText()
+                "Capital: $" + String.format("%,.0f", economy.getCapital()),
+                timeManager.getSpeedText(),
+                timeManager.getTimeText()
             );
         }
     }
 
-    public void setPaused() {
-        if (timeManager != null) {
-            timeManager.pause();
-            refreshGameHud();
-        }
-    }
+    // ── Speed controls ────────────────────────────────────────────────────────
+    public void setPaused()       { if (timeManager != null) { timeManager.pause();                    refreshGameHud(); } }
+    public void setNormalSpeed()  { if (timeManager != null) { timeManager.setSpeed(GameSpeed.NORMAL);    refreshGameHud(); } }
+    public void setFastSpeed()    { if (timeManager != null) { timeManager.setSpeed(GameSpeed.FAST);      refreshGameHud(); } }
+    public void setVeryFastSpeed(){ if (timeManager != null) { timeManager.setSpeed(GameSpeed.VERY_FAST); refreshGameHud(); } }
 
-    public void setNormalSpeed() {
-        if (timeManager != null) {
-            timeManager.setSpeed(GameSpeed.NORMAL);
-            refreshGameHud();
-        }
-    }
-
-    public void setFastSpeed() {
-        if (timeManager != null) {
-            timeManager.setSpeed(GameSpeed.FAST);
-            refreshGameHud();
-        }
-    }
-
-    public void setVeryFastSpeed() {
-        if (timeManager != null) {
-            timeManager.setSpeed(GameSpeed.VERY_FAST);
-            refreshGameHud();
-        }
-    }
-
-    public GameMap getGameMap() {
-        return gameMap;
-    }
-
-    public TimeManager getTimeManager() {
-        return timeManager;
-    }
-
-    public float getCapital() {
-        return economy.getCapital();
-    }
-
-    // Road building with cost management
+    // ── Road ──────────────────────────────────────────────────────────────────
     public boolean buildRoad(int x, int y) {
         if (!gameMap.canBuildRoad(x, y)) return false;
         if (economy.getCapital() < ROAD_BUILD_COST) return false;
-
-        if (gameMap.buildRoad(x, y)) {
-            economy.deductCost(ROAD_BUILD_COST);
-            refreshGameHud();
-            return true;
-        }
+        if (gameMap.buildRoad(x, y)) { economy.deductCost(ROAD_BUILD_COST); refreshGameHud(); return true; }
         return false;
     }
 
-    // Road demolition with refund
     public boolean demolishRoad(int x, int y) {
         if (!gameMap.canDemolishRoad(x, y)) return false;
-
-        if (gameMap.demolishRoad(x, y)) {
-            economy.addIncome(ROAD_DEMOLISH_REFUND);
-            refreshGameHud();
-            return true;
-        }
+        if (gameMap.demolishRoad(x, y)) { economy.addIncome(ROAD_DEMOLISH_REFUND); refreshGameHud(); return true; }
         return false;
     }
 
-    // Stop placement with cost management
+    // ── Stops ─────────────────────────────────────────────────────────────────
     public boolean placeStop(int x, int y) {
         if (!gameMap.canPlaceStop(x, y)) return false;
         if (economy.getCapital() < STOP_BUILD_COST) return false;
-
-        if (gameMap.placeStop(x, y)) {
-            economy.deductCost(STOP_BUILD_COST);
-            refreshGameHud();
-            return true;
-        }
+        if (gameMap.placeStop(x, y)) { economy.deductCost(STOP_BUILD_COST); refreshGameHud(); return true; }
         return false;
     }
 
-    // Stop removal with refund
     public boolean removeStop(int x, int y) {
         if (!gameMap.removeStop(x, y)) return false;
         economy.addIncome(STOP_DEMOLISH_REFUND);
@@ -207,19 +143,80 @@ public class GameController {
         return true;
     }
 
-    public boolean canBuildRoad(int x, int y) {
-        return economy.getCapital() >= ROAD_BUILD_COST && gameMap.canBuildRoad(x, y);
+    // ── Routes ────────────────────────────────────────────────────────────────
+    public Route createRoute(List<Stop> stops) {
+        return gameMap.createRoute(stops);
     }
 
-    public boolean canDemolishRoad(int x, int y) {
-        return gameMap.canDemolishRoad(x, y);
+    public void deleteRoute(Route route) {
+        if (route.getAssignedVehicle() != null) {
+            vehicleManager.removeVehicle(route.getAssignedVehicle());
+        }
+        gameMap.removeRoute(route);
     }
 
-    public boolean canPlaceStop(int x, int y) {
-        return economy.getCapital() >= STOP_BUILD_COST && gameMap.canPlaceStop(x, y);
+    // ── Vehicles ──────────────────────────────────────────────────────────────
+    /**
+     * Purchases a vehicle of the given type and assigns it to a route.
+     * vehicleType: "MiniBus" | "CoachBus" | "SmallTruck" | "LargeTruck"
+     * goodsType: required for truck types, ignored for buses.
+     */
+    public boolean buyAndAssignVehicle(Route route, String vehicleType, GoodsType goodsType) {
+        if (route == null || route.getStops().size() < 2) return false;
+        if (route.getAssignedVehicle() != null) return false;
+
+        int cost = switch (vehicleType) {
+            case "MiniBus"    -> MINI_BUS_COST;
+            case "CoachBus"   -> COACH_BUS_COST;
+            case "SmallTruck" -> SMALL_TRUCK_COST;
+            case "LargeTruck" -> LARGE_TRUCK_COST;
+            default           -> Integer.MAX_VALUE;
+        };
+        if (economy.getCapital() < cost) return false;
+
+        Vehicle v = switch (vehicleType) {
+            case "MiniBus"    -> new MiniBus();
+            case "CoachBus"   -> new CoachBus();
+            case "SmallTruck" -> new SmallTruck(goodsType != null ? goodsType : GoodsType.IRON_ORE);
+            case "LargeTruck" -> new LargeTruck(goodsType != null ? goodsType : GoodsType.IRON_ORE);
+            default           -> null;
+        };
+        if (v == null) return false;
+
+        economy.deductCost(cost);
+
+        // Place vehicle at first stop, target second stop
+        Stop first  = route.getStops().get(0);
+        Stop second = route.getStops().get(1);
+        v.setCurrentTile(first.getTile());
+        v.setCurrentTargetStop(second);
+
+        vehicleManager.addVehicle(v);
+        route.assignVehicle(v);
+
+        refreshGameHud();
+        return true;
     }
 
-    public boolean canRemoveStop(int x, int y) {
+    public void removeVehicleFromRoute(Route route) {
+        Vehicle v = route.getAssignedVehicle();
+        if (v != null) {
+            vehicleManager.removeVehicle(v);
+            route.assignVehicle(null);
+            refreshGameHud();
+        }
+    }
+
+    // ── Accessors ─────────────────────────────────────────────────────────────
+    public GameMap        getGameMap()        { return gameMap; }
+    public VehicleManager getVehicleManager() { return vehicleManager; }
+    public TimeManager    getTimeManager()    { return timeManager; }
+    public float          getCapital()        { return economy.getCapital(); }
+
+    public boolean canBuildRoad(int x, int y)  { return economy.getCapital() >= ROAD_BUILD_COST  && gameMap.canBuildRoad(x, y); }
+    public boolean canDemolishRoad(int x, int y){ return gameMap.canDemolishRoad(x, y); }
+    public boolean canPlaceStop(int x, int y)   { return economy.getCapital() >= STOP_BUILD_COST  && gameMap.canPlaceStop(x, y); }
+    public boolean canRemoveStop(int x, int y)  {
         Tile tile = gameMap.getTile(x, y);
         return tile != null && tile.getType() == TileType.ROAD && tile.hasStop();
     }
