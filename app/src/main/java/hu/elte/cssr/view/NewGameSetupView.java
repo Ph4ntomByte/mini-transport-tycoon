@@ -25,9 +25,9 @@ public class NewGameSetupView {
 
         Label sizeLabel = new Label("Map Size");
         ToggleGroup sizeGroup = new ToggleGroup();
-        RadioButton small  = new RadioButton("Small  (16×16)");
-        RadioButton medium = new RadioButton("Medium (32×32)");
-        RadioButton large  = new RadioButton("Large  (64×64)");
+        RadioButton small  = new RadioButton("Small  (40×25)");
+        RadioButton medium = new RadioButton("Medium (80×50)");
+        RadioButton large  = new RadioButton("Large  (150×90)");
         small.setToggleGroup(sizeGroup);
         medium.setToggleGroup(sizeGroup);
         large.setToggleGroup(sizeGroup);

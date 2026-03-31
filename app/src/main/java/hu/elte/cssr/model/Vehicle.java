@@ -72,6 +72,7 @@ public abstract class Vehicle {
         Stop nextStop = currentRoute.getNextStop(currentTargetStop);
         if (nextStop == null || nextStop == currentTargetStop) return;
         currentTargetStop = nextStop;
+        path = null;   // force VehicleManager to compute a new path
         pathIndex = 0;
         moveProgress = 0;
     }
@@ -128,4 +129,6 @@ public abstract class Vehicle {
     public Direction getTravelDirection() { return travelDirection; }
     public List<Tile> getPath() { return path; }
     public int getPathIndex() { return pathIndex; }
+    public float getMoveProgress() { return moveProgress; }
+    public abstract String getTypeName();
 }

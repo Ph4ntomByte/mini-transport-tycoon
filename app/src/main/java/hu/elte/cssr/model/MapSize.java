@@ -1,9 +1,9 @@
 package hu.elte.cssr.model;
 
 public enum MapSize {
-    SMALL(16, 16),
-    MEDIUM(32, 32),
-    LARGE(64, 64);
+    SMALL(35, 25),
+    MEDIUM(70, 45),
+    LARGE(110, 70);
 
     public final int width;
     public final int height;
