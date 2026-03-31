@@ -586,18 +586,7 @@ public class GameView {
     private void drawBaseTile(GraphicsContext gc, Tile tile, int x, int y, double px, double py) {
         switch (tile.getType()) {
             case ROAD -> {
-                gc.setFill(Color.rgb(80, 80, 85));
-                gc.fillRect(px, py, BASE_TILE_SIZE, BASE_TILE_SIZE);
-                double cx = px + BASE_TILE_SIZE / 2.0;
-                double cy = py + BASE_TILE_SIZE / 2.0;
-                gc.setStroke(Color.rgb(230, 220, 80, 0.6));
-                gc.setLineDashes(4, 4);
-                gc.setLineWidth(1);
-                gc.strokeLine(cx, py + 3, cx, py + BASE_TILE_SIZE - 3);
-                gc.setLineDashes(0);
-                gc.setStroke(Color.rgb(200, 200, 200, 0.25));
-                gc.strokeLine(px + 3, py, px + 3, py + BASE_TILE_SIZE);
-                gc.strokeLine(px + BASE_TILE_SIZE - 3, py, px + BASE_TILE_SIZE - 3, py + BASE_TILE_SIZE);
+                drawRoadTile(gc, x, y, px, py);
             }
             case CITY -> {
                 gc.setFill(Color.rgb(60, 100, 150));
@@ -653,6 +642,178 @@ public class GameView {
 
         gc.setLineWidth(1);
         gc.setLineDashes(0);
+    }
+
+
+    private boolean isRoadConnected(int x, int y) {
+        if (!gameMap.inBounds(x, y)) return false;
+        TileType t = gameMap.getTile(x, y).getType();
+        return t == TileType.ROAD;
+    }
+
+    private void drawRoadTile(GraphicsContext gc, int x, int y, double px, double py) {
+        boolean N = isRoadConnected(x, y - 1);
+        boolean S = isRoadConnected(x, y + 1);
+        boolean E = isRoadConnected(x + 1, y);
+        boolean W = isRoadConnected(x - 1, y);
+
+        int connections = (N ? 1 : 0) + (S ? 1 : 0) + (E ? 1 : 0) + (W ? 1 : 0);
+
+        double T  = BASE_TILE_SIZE;
+        double cx = px + T / 2.0;
+        double cy = py + T / 2.0;
+        double rb = T * 0.28;
+        double rm = T * 0.44;
+
+        gc.setFill(Color.rgb(55, 55, 58));
+        gc.fillRect(px, py, T, T);
+
+        gc.setFill(Color.rgb(72, 72, 76));
+
+        if (connections == 0 || connections == 1 || (!N && !S && E && W) || (N && S && !E && !W)) {
+            boolean horiz = (E || W) && !N && !S;
+            boolean vert  = (N || S) && !E && !W;
+            boolean single = connections <= 1;
+
+            if (horiz || (single && !N && !S)) {
+                gc.fillRect(px, cy - rb, T, rb * 2);
+                gc.setFill(Color.rgb(90, 90, 94));
+                gc.fillRect(px, cy - rb, T, 2);
+                gc.fillRect(px, cy + rb - 2, T, 2);
+                gc.setStroke(Color.rgb(220, 210, 60, 0.55));
+                gc.setLineDashes(4, 4);
+                gc.setLineWidth(1);
+                gc.strokeLine(px + 2, cy, px + T - 2, cy);
+                gc.setLineDashes(0);
+            } else {
+                gc.fillRect(cx - rb, py, rb * 2, T);
+                gc.setFill(Color.rgb(90, 90, 94));
+                gc.fillRect(cx - rb, py, 2, T);
+                gc.fillRect(cx + rb - 2, py, 2, T);
+                gc.setStroke(Color.rgb(220, 210, 60, 0.55));
+                gc.setLineDashes(4, 4);
+                gc.setLineWidth(1);
+                gc.strokeLine(cx, py + 2, cx, py + T - 2);
+                gc.setLineDashes(0);
+            }
+        } else if (connections == 4) {
+            gc.fillRect(px, cy - rb, T, rb * 2);
+            gc.fillRect(cx - rb, py, rb * 2, T);
+            gc.setFill(Color.rgb(90, 90, 94));
+            gc.fillRect(px,       cy - rb,     T,  2);
+            gc.fillRect(px,       cy + rb - 2, T,  2);
+            gc.fillRect(cx - rb,  py,           2,  T);
+            gc.fillRect(cx + rb - 2, py,        2,  T);
+            gc.setFill(Color.rgb(72, 72, 76));
+            gc.fillRect(cx - rb, cy - rb, rb * 2, rb * 2);
+            gc.setFill(Color.rgb(220, 200, 60, 0.7));
+            double d = T * 0.08;
+            gc.fillOval(cx - d, cy - d, d * 2, d * 2);
+        } else if (N && S && E && !W) {
+            gc.fillRect(px, cy - rb, T, rb * 2);
+            gc.fillRect(cx - rb, py, rb * 2, T);
+            gc.setFill(Color.rgb(90, 90, 94));
+            gc.fillRect(px,      cy - rb,     T,  2);
+            gc.fillRect(px,      cy + rb - 2, T,  2);
+            gc.fillRect(cx - rb, py,          2,  T);
+            gc.fillRect(cx + rb - 2, py,      2,  T);
+            gc.setFill(Color.rgb(55, 55, 58)); gc.fillRect(px, cy - rb, cx - rb - px, rb * 2);
+            gc.setFill(Color.rgb(55, 55, 58));
+            gc.fillRect(px, cy - rb, cx - rb - px, rb * 2);
+            gc.setFill(Color.rgb(90, 90, 94));
+            gc.fillRect(cx - rb, cy - rb, 2, rb * 2);
+        } else if (N && S && W && !E) {
+            gc.fillRect(px, cy - rb, T, rb * 2);
+            gc.fillRect(cx - rb, py, rb * 2, T);
+            gc.setFill(Color.rgb(55, 55, 58));
+            gc.fillRect(cx + rb, cy - rb, px + T - (cx + rb), rb * 2);
+            gc.setFill(Color.rgb(90, 90, 94));
+            gc.fillRect(cx + rb - 2, cy - rb, 2, rb * 2);
+            gc.fillRect(cx - rb, py, 2, T);
+            gc.fillRect(cx + rb - 2, py, 2, T);
+            gc.fillRect(px, cy - rb, T, 2);
+            gc.fillRect(px, cy + rb - 2, T, 2);
+        } else if (E && W && N && !S) {
+            gc.fillRect(px, cy - rb, T, rb * 2);
+            gc.fillRect(cx - rb, py, rb * 2, T);
+            gc.setFill(Color.rgb(55, 55, 58));
+            gc.fillRect(cx - rb, cy + rb, rb * 2, py + T - (cy + rb));
+            gc.setFill(Color.rgb(90, 90, 94));
+            gc.fillRect(px, cy - rb, T, 2);
+            gc.fillRect(px, cy + rb - 2, T, 2);
+            gc.fillRect(cx - rb, py, 2, T);
+            gc.fillRect(cx + rb - 2, py, 2, T);
+            gc.fillRect(cx - rb, cy + rb - 2, rb * 2, 2);
+        } else if (E && W && S && !N) {
+            gc.fillRect(px, cy - rb, T, rb * 2);
+            gc.fillRect(cx - rb, py, rb * 2, T);
+            gc.setFill(Color.rgb(55, 55, 58));
+            gc.fillRect(cx - rb, py, rb * 2, cy - rb - py);
+            gc.setFill(Color.rgb(90, 90, 94));
+            gc.fillRect(px, cy - rb, T, 2);
+            gc.fillRect(px, cy + rb - 2, T, 2);
+            gc.fillRect(cx - rb, py, 2, T);
+            gc.fillRect(cx + rb - 2, py, 2, T);
+            gc.fillRect(cx - rb, cy - rb, rb * 2, 2);
+        } else if (N && E && !S && !W) {
+            gc.fillRect(cx - rb, py, rb * 2, cy + rb - py);
+            gc.fillRect(cx - rb, cy - rb, px + T - (cx - rb), rb * 2);
+            gc.setFill(Color.rgb(90, 90, 94));
+            gc.fillRect(cx - rb, py, 2, cy + rb - py);
+            gc.fillRect(cx + rb - 2, py, 2, cy - rb - py);
+            gc.fillRect(cx - rb, cy - rb, T, 2);
+            gc.fillRect(cx - rb, cy + rb - 2, px + T - (cx - rb), 2);
+        } else if (N && W && !S && !E) {
+            gc.fillRect(cx - rb, py, rb * 2, cy + rb - py);
+            gc.fillRect(px, cy - rb, cx + rb - px, rb * 2);
+            gc.setFill(Color.rgb(90, 90, 94));
+            gc.fillRect(cx + rb - 2, py, 2, cy + rb - py);
+            gc.fillRect(cx - rb, py, 2, cy - rb - py);
+            gc.fillRect(px, cy - rb, cx + rb - px, 2);
+            gc.fillRect(px, cy + rb - 2, cx + rb - px, 2);
+        } else if (S && E && !N && !W) {
+            gc.fillRect(cx - rb, cy - rb, rb * 2, py + T - (cy - rb));
+            gc.fillRect(cx - rb, cy - rb, px + T - (cx - rb), rb * 2);
+            gc.setFill(Color.rgb(90, 90, 94));
+            gc.fillRect(cx - rb, cy - rb, 2, py + T - (cy - rb));
+            gc.fillRect(cx + rb - 2, cy + rb - 2, 2, py + T - (cy + rb - 2));
+            gc.fillRect(cx - rb, cy - rb, px + T - (cx - rb), 2);
+            gc.fillRect(cx - rb, cy + rb - 2, px + T - (cx - rb), 2);
+        } else if (S && W && !N && !E) {
+            gc.fillRect(cx - rb, cy - rb, rb * 2, py + T - (cy - rb));
+            gc.fillRect(px, cy - rb, cx + rb - px, rb * 2);
+            gc.setFill(Color.rgb(90, 90, 94));
+            gc.fillRect(cx + rb - 2, cy - rb, 2, py + T - (cy - rb));
+            gc.fillRect(cx - rb, cy + rb - 2, 2, py + T - (cy + rb - 2));
+            gc.fillRect(px, cy - rb, cx + rb - px, 2);
+            gc.fillRect(px, cy + rb - 2, cx + rb - px, 2);
+        } else {
+            boolean horiz = E || W;
+            boolean vert  = N || S;
+            if (horiz) {
+                gc.fillRect(px, cy - rb, T, rb * 2);
+                gc.setFill(Color.rgb(90, 90, 94));
+                gc.fillRect(px, cy - rb, T, 2);
+                gc.fillRect(px, cy + rb - 2, T, 2);
+                gc.setStroke(Color.rgb(220, 210, 60, 0.55));
+                gc.setLineDashes(4, 4); gc.setLineWidth(1);
+                gc.strokeLine(px + 2, cy, px + T - 2, cy);
+                gc.setLineDashes(0);
+            }
+            if (vert) {
+                gc.fillRect(cx - rb, py, rb * 2, T);
+                gc.setFill(Color.rgb(90, 90, 94));
+                gc.fillRect(cx - rb, py, 2, T);
+                gc.fillRect(cx + rb - 2, py, 2, T);
+                gc.setStroke(Color.rgb(220, 210, 60, 0.55));
+                gc.setLineDashes(4, 4); gc.setLineWidth(1);
+                gc.strokeLine(cx, py + 2, cx, py + T - 2);
+                gc.setLineDashes(0);
+            }
+        }
+
+        gc.setLineDashes(0);
+        gc.setLineWidth(1);
     }
 
     private void drawCityBlocks(GraphicsContext gc) {
