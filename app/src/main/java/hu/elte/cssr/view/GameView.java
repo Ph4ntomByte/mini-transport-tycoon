@@ -29,9 +29,6 @@ import java.util.List;
 public class GameView {
 
     private static final int    BASE_TILE_SIZE = 32;
-    private static final double ZOOM_MIN       = 0.4;
-    private static final double ZOOM_MAX       = 2.5;
-    private static final double ZOOM_STEP      = 0.12;
 
     private static final String C_TOPBAR     = "#12172b";
     private static final String C_PANEL      = "#1a2035";
@@ -68,7 +65,6 @@ public class GameView {
     private Pane   mapViewport;
 
     private double panX = 0, panY = 0;
-    private double zoom = 1.0;
     private boolean centredOnLoad = false;
     private double dragAnchorX, dragAnchorY;
     private boolean wasDragged = false;
@@ -209,16 +205,6 @@ public class GameView {
         for (Button btn : new Button[]{buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn}) {
             btn.setMaxWidth(Double.MAX_VALUE);
         }
-
-        Label costHeader = new Label("COST REFERENCE");
-        costHeader.setStyle("-fx-font-size: 9; -fx-font-weight: bold; -fx-text-fill: " + C_TEXT_DIM + "; -fx-padding: 8 0 4 0;");
-
-        VBox costs = new VBox(3,
-            costLine("Build Road",    "$5,000"),
-            costLine("Demolish Road", "+$2,500"),
-            costLine("Place Stop",    "$10,000"),
-            costLine("Remove Stop",   "+$5,000")
-        );
 
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
@@ -425,16 +411,16 @@ public class GameView {
             panX = clampPanX(newPX);
             panY = clampPanY(newPY);
             applyTransform();
-            int tx = (int) ((e.getX() - panX) / tileSize());
-            int ty = (int) ((e.getY() - panY) / tileSize());
+            int tx = (int) ((e.getX() - panX) / BASE_TILE_SIZE);
+            int ty = (int) ((e.getY() - panY) / BASE_TILE_SIZE);
             updateStatusText(tx, ty);
         });
 
         mapViewport.setOnMouseReleased(e -> {
             mapViewport.setCursor(selectedTool == Tool.NONE ? Cursor.OPEN_HAND : Cursor.CROSSHAIR);
             if (!wasDragged) {
-                int tx = (int) ((e.getX() - panX) / tileSize());
-                int ty = (int) ((e.getY() - panY) / tileSize());
+                int tx = (int) ((e.getX() - panX) / BASE_TILE_SIZE);
+                int ty = (int) ((e.getY() - panY) / BASE_TILE_SIZE);
                 boolean ok = false;
                 switch (selectedTool) {
                     case BUILD_ROAD    -> ok = controller.buildRoad(tx, ty);
@@ -448,24 +434,18 @@ public class GameView {
         });
 
         mapViewport.setOnMouseMoved(e -> {
-            int tx = (int) ((e.getX() - panX) / tileSize());
-            int ty = (int) ((e.getY() - panY) / tileSize());
+            int tx = (int) ((e.getX() - panX) / BASE_TILE_SIZE);
+            int ty = (int) ((e.getY() - panY) / BASE_TILE_SIZE);
             updateStatusText(tx, ty);
         });
 
         mapViewport.setOnScroll(e -> {
-            double delta     = e.getDeltaY() > 0 ? ZOOM_STEP : -ZOOM_STEP;
-            double newZoom   = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom + delta));
-            if (newZoom == zoom) return;
-            double mouseX    = e.getX();
-            double mouseY    = e.getY();
-            double worldX    = (mouseX - panX) / tileSize();
-            double worldY    = (mouseY - panY) / tileSize();
-            zoom = newZoom;
-            panX = clampPanX(mouseX - worldX * tileSize());
-            panY = clampPanY(mouseY - worldY * tileSize());
+            panX = clampPanX(panX + e.getDeltaX());
+            panY = clampPanY(panY + e.getDeltaY());
             applyTransform();
         });
+
+
 
         mapViewport.widthProperty().addListener((obs, o, n) -> {
             if (!centredOnLoad && n.doubleValue() > 0) {
@@ -492,34 +472,29 @@ public class GameView {
     private void applyTransform() {
         mapCanvas.setTranslateX(panX);
         mapCanvas.setTranslateY(panY);
-        mapCanvas.setScaleX(zoom);
-        mapCanvas.setScaleY(zoom);
-        mapCanvas.setTranslateX(panX + (zoom - 1) * mapCanvas.getWidth()  / 2.0);
-        mapCanvas.setTranslateY(panY + (zoom - 1) * mapCanvas.getHeight() / 2.0);
     }
 
     private void centreView() {
         double viewW   = mapViewport.getWidth();
         double viewH   = mapViewport.getHeight();
-        double canvasW = gameMap.getWidth()  * tileSize();
-        double canvasH = gameMap.getHeight() * tileSize();
+        double canvasW = gameMap.getWidth()  * BASE_TILE_SIZE;
+        double canvasH = gameMap.getHeight() * BASE_TILE_SIZE;
         panX = clampPanX((viewW - canvasW) / 2.0);
         panY = clampPanY((viewH - canvasH) / 2.0);
         applyTransform();
     }
 
-    private double tileSize() { return BASE_TILE_SIZE * zoom; }
 
     private double clampPanX(double px) {
         double viewW   = mapViewport.getWidth();
-        double canvasW = gameMap.getWidth() * tileSize();
+        double canvasW = gameMap.getWidth() * BASE_TILE_SIZE;
         double minPan  = Math.min(0, viewW - canvasW);
         return Math.min(0, Math.max(minPan, px));
     }
 
     private double clampPanY(double py) {
         double viewH   = mapViewport.getHeight();
-        double canvasH = gameMap.getHeight() * tileSize();
+        double canvasH = gameMap.getHeight() * BASE_TILE_SIZE;
         double minPan  = Math.min(0, viewH - canvasH);
         return Math.min(0, Math.max(minPan, py));
     }
@@ -576,74 +551,109 @@ public class GameView {
                 double px   = x * BASE_TILE_SIZE;
                 double py   = y * BASE_TILE_SIZE;
                 drawOverlays(gc, tile, px, py);
-                gc.setStroke(Color.rgb(0, 0, 0, 0.18));
-                gc.setLineWidth(0.5);
-                gc.strokeRect(px, py, BASE_TILE_SIZE, BASE_TILE_SIZE);
+
             }
         }
     }
 
     private void drawBaseTile(GraphicsContext gc, Tile tile, int x, int y, double px, double py) {
+        double T = BASE_TILE_SIZE;
         switch (tile.getType()) {
-            case ROAD -> {
-                drawRoadTile(gc, x, y, px, py);
+            case ROAD -> drawRoadTile(gc, x, y, px, py);
+            case CITY, FACILITY -> {
+                drawGrassTile(gc, x, y, px, py);
             }
-            case CITY -> {
-                gc.setFill(Color.rgb(60, 100, 150));
-                gc.fillRect(px, py, BASE_TILE_SIZE, BASE_TILE_SIZE);
-            }
-            case FACILITY -> {
-                gc.setFill(Color.rgb(90, 60, 30));
-                gc.fillRect(px, py, BASE_TILE_SIZE, BASE_TILE_SIZE);
-            }
-            case FOREST -> {
-                gc.setFill(Color.rgb(28, 85, 28));
-                gc.fillRect(px, py, BASE_TILE_SIZE, BASE_TILE_SIZE);
-                double cx = px + BASE_TILE_SIZE / 2.0;
-                gc.setFill(Color.rgb(40, 140, 40));
-                gc.fillPolygon(
-                    new double[]{cx - 7, cx, cx + 7},
-                    new double[]{py + 22, py + 7, py + 22}, 3);
-                gc.setFill(Color.rgb(55, 160, 55));
-                gc.fillPolygon(
-                    new double[]{cx - 5, cx + 2, cx + 9},
-                    new double[]{py + 20, py + 6, py + 20}, 3);
-                gc.setFill(Color.rgb(100, 60, 20));
-                gc.fillRect(cx - 1, py + 22, 3, 6);
-            }
-            case WATER -> {
-                gc.setFill(Color.rgb(30, 80, 180));
-                gc.fillRect(px, py, BASE_TILE_SIZE, BASE_TILE_SIZE);
-                gc.setFill(Color.rgb(60, 120, 220));
-                gc.fillRect(px, py, BASE_TILE_SIZE, BASE_TILE_SIZE / 2.0);
-                double cy = py + BASE_TILE_SIZE / 2.0;
-                gc.setStroke(Color.rgb(160, 210, 255, 0.7));
-                gc.setLineWidth(1.5);
-                gc.strokeLine(px + 3,  cy - 4, px + 12, cy - 7);
-                gc.strokeLine(px + 14, cy - 4, px + 28, cy - 7);
-                gc.strokeLine(px + 3,  cy + 3, px + 12, cy);
-                gc.strokeLine(px + 14, cy + 3, px + 28, cy);
-            }
+            case FOREST -> drawForestTile(gc, x, y, px, py);
+            case WATER  -> drawWaterTile(gc, px, py);
             case GARAGE -> {
+                drawGrassTile(gc, x, y, px, py);
                 gc.setFill(Color.rgb(180, 100, 0));
-                gc.fillRect(px, py, BASE_TILE_SIZE, BASE_TILE_SIZE);
+                gc.fillRect(px + 3, py + 3, T - 6, T - 6);
                 gc.setFill(Color.rgb(220, 140, 20));
-                gc.fillRect(px + 3, py + 3, BASE_TILE_SIZE - 6, BASE_TILE_SIZE - 6);
+                gc.fillRect(px + 5, py + 5, T - 10, T - 10);
                 gc.setFill(Color.WHITE);
-                gc.setFont(Font.font("Monospace", FontWeight.BOLD, 13));
-                gc.fillText("G", px + BASE_TILE_SIZE / 2.0, py + BASE_TILE_SIZE / 2.0 + 5);
+                gc.setFont(Font.font("SansSerif", FontWeight.BOLD, 9));
+                gc.fillText("G", px + T / 2.0, py + T / 2.0 + 3);
             }
-            default -> {
-                boolean checker = (x + y) % 2 == 0;
-                gc.setFill(checker ? Color.rgb(100, 160, 70) : Color.rgb(108, 168, 75));
-                gc.fillRect(px, py, BASE_TILE_SIZE, BASE_TILE_SIZE);
-            }
+            default -> drawGrassTile(gc, x, y, px, py);
         }
-
         gc.setLineWidth(1);
         gc.setLineDashes(0);
     }
 
+    private void drawGrassTile(GraphicsContext gc, int x, int y, double px, double py) {
+        double T = BASE_TILE_SIZE;
+        int variant = (x * 3 + y * 7) % 4;
+        Color base = switch (variant) {
+            case 0 -> Color.rgb(92, 148, 62);
+            case 1 -> Color.rgb(86, 140, 58);
+            case 2 -> Color.rgb(98, 155, 66);
+            default -> Color.rgb(88, 144, 60);
+        };
+        gc.setFill(base);
+        gc.fillRect(px, py, T, T);
+        if ((x + y) % 5 == 0) {
+            gc.setFill(Color.rgb(78, 130, 50, 0.5));
+            gc.fillOval(px + 4, py + 6, 5, 3);
+            gc.fillOval(px + 14, py + 2, 4, 2);
+            gc.fillOval(px + 22, py + 10, 5, 3);
+        }
+        if ((x * 5 + y * 3) % 7 == 0) {
+            gc.setFill(Color.rgb(110, 170, 72, 0.4));
+            gc.fillOval(px + T - 8, py + T - 6, 6, 4);
+        }
+    }
+
+    private void drawForestTile(GraphicsContext gc, int x, int y, double px, double py) {
+        double T = BASE_TILE_SIZE;
+        drawGrassTile(gc, x, y, px, py);
+        hu.elte.cssr.model.Tile tile = gameMap.getTile(x, y);
+        int count = (tile != null && tile.getTreeCount() > 0) ? tile.getTreeCount() : 1;
+
+        int[][] positions = switch (count) {
+            case 1 -> new int[][]{{16, 8}};
+            case 2 -> new int[][]{{8, 6}, {20, 10}};
+            case 3 -> new int[][]{{6, 5}, {18, 4}, {10, 14}};
+            default -> new int[][]{{4, 4}, {18, 4}, {4, 16}, {18, 16}};
+        };
+
+        for (int[] pos : positions) {
+            double tx = px + pos[0];
+            double ty = py + pos[1];
+            double hs = T * 0.30;
+            gc.setFill(Color.rgb(100, 60, 20));
+            gc.fillRect(tx + hs / 2 - 1.5, ty + hs * 1.6, 3, 5);
+            gc.setFill(Color.rgb(25, 80, 25));
+            gc.fillPolygon(
+                new double[]{tx, tx + hs / 2, tx + hs},
+                new double[]{ty + hs * 1.2, ty, ty + hs * 1.2}, 3);
+            gc.setFill(Color.rgb(35, 105, 35));
+            gc.fillPolygon(
+                new double[]{tx + 1, tx + hs / 2, tx + hs - 1},
+                new double[]{ty + hs * 0.9, ty - hs * 0.2, ty + hs * 0.9}, 3);
+            gc.setFill(Color.rgb(50, 130, 40));
+            gc.fillPolygon(
+                new double[]{tx + 2, tx + hs / 2, tx + hs - 2},
+                new double[]{ty + hs * 0.65, ty - hs * 0.4, ty + hs * 0.65}, 3);
+        }
+    }
+
+    private void drawWaterTile(GraphicsContext gc, double px, double py) {
+        double T  = BASE_TILE_SIZE;
+        double cy = py + T / 2.0;
+        gc.setFill(Color.rgb(40, 100, 200));
+        gc.fillRect(px, py, T, T);
+        gc.setFill(Color.rgb(55, 120, 220));
+        gc.fillRect(px, py, T, T * 0.5);
+        gc.setFill(Color.rgb(70, 140, 235, 0.4));
+        gc.fillRect(px, py + T * 0.25, T, T * 0.15);
+        gc.setStroke(Color.rgb(180, 220, 255, 0.5));
+        gc.setLineWidth(1.5);
+        gc.strokeLine(px + 3,  cy - 3, px + 11, cy - 5);
+        gc.strokeLine(px + 14, cy - 3, px + 26, cy - 5);
+        gc.strokeLine(px + 3,  cy + 4, px + 11, cy + 2);
+        gc.strokeLine(px + 14, cy + 4, px + 26, cy + 2);
+    }
 
     private boolean isRoadConnected(int x, int y) {
         if (!gameMap.inBounds(x, y)) return false;
@@ -657,159 +667,58 @@ public class GameView {
         boolean E = isRoadConnected(x + 1, y);
         boolean W = isRoadConnected(x - 1, y);
 
-        int connections = (N ? 1 : 0) + (S ? 1 : 0) + (E ? 1 : 0) + (W ? 1 : 0);
-
         double T  = BASE_TILE_SIZE;
         double cx = px + T / 2.0;
         double cy = py + T / 2.0;
-        double rb = T * 0.28;
-        double rm = T * 0.44;
+        double rb = T * 0.30;
 
-        gc.setFill(Color.rgb(55, 55, 58));
+        gc.setFill(Color.rgb(68, 68, 72));
         gc.fillRect(px, py, T, T);
 
-        gc.setFill(Color.rgb(72, 72, 76));
+        gc.setFill(Color.rgb(85, 85, 89));
 
-        if (connections == 0 || connections == 1 || (!N && !S && E && W) || (N && S && !E && !W)) {
-            boolean horiz = (E || W) && !N && !S;
-            boolean vert  = (N || S) && !E && !W;
-            boolean single = connections <= 1;
+        boolean vert  = N || S;
+        boolean horiz = E || W;
 
-            if (horiz || (single && !N && !S)) {
-                gc.fillRect(px, cy - rb, T, rb * 2);
-                gc.setFill(Color.rgb(90, 90, 94));
-                gc.fillRect(px, cy - rb, T, 2);
-                gc.fillRect(px, cy + rb - 2, T, 2);
-                gc.setStroke(Color.rgb(220, 210, 60, 0.55));
-                gc.setLineDashes(4, 4);
-                gc.setLineWidth(1);
+        if (horiz) {
+            gc.fillRect(px, cy - rb, T, rb * 2);
+            gc.setFill(Color.rgb(105, 105, 110));
+            gc.fillRect(px, cy - rb, T, 1.5);
+            gc.fillRect(px, cy + rb - 1.5, T, 1.5);
+            if (!vert) {
+                gc.setStroke(Color.rgb(230, 215, 60, 0.7));
+                gc.setLineDashes(5, 4);
+                gc.setLineWidth(1.5);
                 gc.strokeLine(px + 2, cy, px + T - 2, cy);
                 gc.setLineDashes(0);
-            } else {
-                gc.fillRect(cx - rb, py, rb * 2, T);
-                gc.setFill(Color.rgb(90, 90, 94));
-                gc.fillRect(cx - rb, py, 2, T);
-                gc.fillRect(cx + rb - 2, py, 2, T);
-                gc.setStroke(Color.rgb(220, 210, 60, 0.55));
-                gc.setLineDashes(4, 4);
-                gc.setLineWidth(1);
+            }
+        }
+        if (vert) {
+            gc.setFill(Color.rgb(85, 85, 89));
+            gc.fillRect(cx - rb, py, rb * 2, T);
+            gc.setFill(Color.rgb(105, 105, 110));
+            gc.fillRect(cx - rb, py, 1.5, T);
+            gc.fillRect(cx + rb - 1.5, py, 1.5, T);
+            if (!horiz) {
+                gc.setStroke(Color.rgb(230, 215, 60, 0.7));
+                gc.setLineDashes(5, 4);
+                gc.setLineWidth(1.5);
                 gc.strokeLine(cx, py + 2, cx, py + T - 2);
                 gc.setLineDashes(0);
             }
-        } else if (connections == 4) {
-            gc.fillRect(px, cy - rb, T, rb * 2);
-            gc.fillRect(cx - rb, py, rb * 2, T);
-            gc.setFill(Color.rgb(90, 90, 94));
-            gc.fillRect(px,       cy - rb,     T,  2);
-            gc.fillRect(px,       cy + rb - 2, T,  2);
-            gc.fillRect(cx - rb,  py,           2,  T);
-            gc.fillRect(cx + rb - 2, py,        2,  T);
-            gc.setFill(Color.rgb(72, 72, 76));
+        }
+        if (horiz && vert) {
+            gc.setFill(Color.rgb(85, 85, 89));
             gc.fillRect(cx - rb, cy - rb, rb * 2, rb * 2);
-            gc.setFill(Color.rgb(220, 200, 60, 0.7));
-            double d = T * 0.08;
-            gc.fillOval(cx - d, cy - d, d * 2, d * 2);
-        } else if (N && S && E && !W) {
-            gc.fillRect(px, cy - rb, T, rb * 2);
-            gc.fillRect(cx - rb, py, rb * 2, T);
-            gc.setFill(Color.rgb(90, 90, 94));
-            gc.fillRect(px,      cy - rb,     T,  2);
-            gc.fillRect(px,      cy + rb - 2, T,  2);
-            gc.fillRect(cx - rb, py,          2,  T);
-            gc.fillRect(cx + rb - 2, py,      2,  T);
-            gc.setFill(Color.rgb(55, 55, 58)); gc.fillRect(px, cy - rb, cx - rb - px, rb * 2);
-            gc.setFill(Color.rgb(55, 55, 58));
-            gc.fillRect(px, cy - rb, cx - rb - px, rb * 2);
-            gc.setFill(Color.rgb(90, 90, 94));
-            gc.fillRect(cx - rb, cy - rb, 2, rb * 2);
-        } else if (N && S && W && !E) {
-            gc.fillRect(px, cy - rb, T, rb * 2);
-            gc.fillRect(cx - rb, py, rb * 2, T);
-            gc.setFill(Color.rgb(55, 55, 58));
-            gc.fillRect(cx + rb, cy - rb, px + T - (cx + rb), rb * 2);
-            gc.setFill(Color.rgb(90, 90, 94));
-            gc.fillRect(cx + rb - 2, cy - rb, 2, rb * 2);
-            gc.fillRect(cx - rb, py, 2, T);
-            gc.fillRect(cx + rb - 2, py, 2, T);
-            gc.fillRect(px, cy - rb, T, 2);
-            gc.fillRect(px, cy + rb - 2, T, 2);
-        } else if (E && W && N && !S) {
-            gc.fillRect(px, cy - rb, T, rb * 2);
-            gc.fillRect(cx - rb, py, rb * 2, T);
-            gc.setFill(Color.rgb(55, 55, 58));
-            gc.fillRect(cx - rb, cy + rb, rb * 2, py + T - (cy + rb));
-            gc.setFill(Color.rgb(90, 90, 94));
-            gc.fillRect(px, cy - rb, T, 2);
-            gc.fillRect(px, cy + rb - 2, T, 2);
-            gc.fillRect(cx - rb, py, 2, T);
-            gc.fillRect(cx + rb - 2, py, 2, T);
-            gc.fillRect(cx - rb, cy + rb - 2, rb * 2, 2);
-        } else if (E && W && S && !N) {
-            gc.fillRect(px, cy - rb, T, rb * 2);
-            gc.fillRect(cx - rb, py, rb * 2, T);
-            gc.setFill(Color.rgb(55, 55, 58));
-            gc.fillRect(cx - rb, py, rb * 2, cy - rb - py);
-            gc.setFill(Color.rgb(90, 90, 94));
-            gc.fillRect(px, cy - rb, T, 2);
-            gc.fillRect(px, cy + rb - 2, T, 2);
-            gc.fillRect(cx - rb, py, 2, T);
-            gc.fillRect(cx + rb - 2, py, 2, T);
-            gc.fillRect(cx - rb, cy - rb, rb * 2, 2);
-        } else if (N && E && !S && !W) {
-            gc.fillRect(cx - rb, py, rb * 2, cy + rb - py);
-            gc.fillRect(cx - rb, cy - rb, px + T - (cx - rb), rb * 2);
-            gc.setFill(Color.rgb(90, 90, 94));
-            gc.fillRect(cx - rb, py, 2, cy + rb - py);
-            gc.fillRect(cx + rb - 2, py, 2, cy - rb - py);
-            gc.fillRect(cx - rb, cy - rb, T, 2);
-            gc.fillRect(cx - rb, cy + rb - 2, px + T - (cx - rb), 2);
-        } else if (N && W && !S && !E) {
-            gc.fillRect(cx - rb, py, rb * 2, cy + rb - py);
-            gc.fillRect(px, cy - rb, cx + rb - px, rb * 2);
-            gc.setFill(Color.rgb(90, 90, 94));
-            gc.fillRect(cx + rb - 2, py, 2, cy + rb - py);
-            gc.fillRect(cx - rb, py, 2, cy - rb - py);
-            gc.fillRect(px, cy - rb, cx + rb - px, 2);
-            gc.fillRect(px, cy + rb - 2, cx + rb - px, 2);
-        } else if (S && E && !N && !W) {
-            gc.fillRect(cx - rb, cy - rb, rb * 2, py + T - (cy - rb));
-            gc.fillRect(cx - rb, cy - rb, px + T - (cx - rb), rb * 2);
-            gc.setFill(Color.rgb(90, 90, 94));
-            gc.fillRect(cx - rb, cy - rb, 2, py + T - (cy - rb));
-            gc.fillRect(cx + rb - 2, cy + rb - 2, 2, py + T - (cy + rb - 2));
-            gc.fillRect(cx - rb, cy - rb, px + T - (cx - rb), 2);
-            gc.fillRect(cx - rb, cy + rb - 2, px + T - (cx - rb), 2);
-        } else if (S && W && !N && !E) {
-            gc.fillRect(cx - rb, cy - rb, rb * 2, py + T - (cy - rb));
-            gc.fillRect(px, cy - rb, cx + rb - px, rb * 2);
-            gc.setFill(Color.rgb(90, 90, 94));
-            gc.fillRect(cx + rb - 2, cy - rb, 2, py + T - (cy - rb));
-            gc.fillRect(cx - rb, cy + rb - 2, 2, py + T - (cy + rb - 2));
-            gc.fillRect(px, cy - rb, cx + rb - px, 2);
-            gc.fillRect(px, cy + rb - 2, cx + rb - px, 2);
-        } else {
-            boolean horiz = E || W;
-            boolean vert  = N || S;
-            if (horiz) {
-                gc.fillRect(px, cy - rb, T, rb * 2);
-                gc.setFill(Color.rgb(90, 90, 94));
-                gc.fillRect(px, cy - rb, T, 2);
-                gc.fillRect(px, cy + rb - 2, T, 2);
-                gc.setStroke(Color.rgb(220, 210, 60, 0.55));
-                gc.setLineDashes(4, 4); gc.setLineWidth(1);
-                gc.strokeLine(px + 2, cy, px + T - 2, cy);
-                gc.setLineDashes(0);
+            int connections = (N?1:0)+(S?1:0)+(E?1:0)+(W?1:0);
+            if (connections >= 3) {
+                gc.setFill(Color.rgb(255, 255, 255, 0.55));
+                gc.fillOval(cx - 3, cy - 3, 6, 6);
             }
-            if (vert) {
-                gc.fillRect(cx - rb, py, rb * 2, T);
-                gc.setFill(Color.rgb(90, 90, 94));
-                gc.fillRect(cx - rb, py, 2, T);
-                gc.fillRect(cx + rb - 2, py, 2, T);
-                gc.setStroke(Color.rgb(220, 210, 60, 0.55));
-                gc.setLineDashes(4, 4); gc.setLineWidth(1);
-                gc.strokeLine(cx, py + 2, cx, py + T - 2);
-                gc.setLineDashes(0);
-            }
+            if (!N) { gc.setFill(Color.rgb(68, 68, 72)); gc.fillRect(cx - rb, py, rb * 2, cy - rb - py); }
+            if (!S) { gc.setFill(Color.rgb(68, 68, 72)); gc.fillRect(cx - rb, cy + rb, rb * 2, py + T - cy - rb); }
+            if (!E) { gc.setFill(Color.rgb(68, 68, 72)); gc.fillRect(cx + rb, cy - rb, px + T - cx - rb, rb * 2); }
+            if (!W) { gc.setFill(Color.rgb(68, 68, 72)); gc.fillRect(px, cy - rb, cx - rb - px, rb * 2); }
         }
 
         gc.setLineDashes(0);
@@ -818,54 +727,66 @@ public class GameView {
 
     private void drawCityBlocks(GraphicsContext gc) {
         boolean[][] visited = new boolean[gameMap.getWidth()][gameMap.getHeight()];
-
         for (int x = 0; x < gameMap.getWidth(); x++) {
             for (int y = 0; y < gameMap.getHeight(); y++) {
-                if (visited[x][y]) continue;
-                if (gameMap.getTile(x, y).getType() != TileType.CITY) continue;
-
+                if (visited[x][y] || gameMap.getTile(x, y).getType() != TileType.CITY) continue;
                 int endX = x, endY = y;
-                while (endX + 1 < gameMap.getWidth() && gameMap.getTile(endX + 1, y).getType() == TileType.CITY) endX++;
+                while (endX + 1 < gameMap.getWidth()  && gameMap.getTile(endX + 1, y).getType() == TileType.CITY) endX++;
                 while (endY + 1 < gameMap.getHeight() && gameMap.getTile(x, endY + 1).getType() == TileType.CITY) endY++;
-
                 for (int bx = x; bx <= endX; bx++)
-                    for (int by = y; by <= endY; by++)
-                        visited[bx][by] = true;
+                    for (int by = y; by <= endY; by++) visited[bx][by] = true;
 
-                double px  = x * BASE_TILE_SIZE;
-                double py  = y * BASE_TILE_SIZE;
-                double bw  = (endX - x + 1) * BASE_TILE_SIZE;
-                double bh  = (endY - y + 1) * BASE_TILE_SIZE;
+                double px = x * BASE_TILE_SIZE;
+                double py = y * BASE_TILE_SIZE;
+                double bw = (endX - x + 1) * BASE_TILE_SIZE;
+                double bh = (endY - y + 1) * BASE_TILE_SIZE;
+                int seed = x * 17 + y * 31;
 
-                gc.setFill(Color.rgb(45, 80, 140));
+                gc.setFill(Color.rgb(80, 80, 85));
                 gc.fillRect(px, py, bw, bh);
+                gc.setFill(Color.rgb(90, 90, 96));
+                gc.fillRect(px, py, bw, 3);
+                gc.fillRect(px, py + bh - 3, bw, 3);
+                gc.fillRect(px, py, 3, bh);
+                gc.fillRect(px + bw - 3, py, 3, bh);
 
-                gc.setFill(Color.rgb(65, 100, 160));
-                gc.fillRect(px, py + bh - 10, bw, 10);
+                double buildingY = py + bh * 0.05;
+                double maxBuildingH = bh * 0.88;
+                double bx2 = px + 4;
+                int bi = 0;
+                while (bx2 + 8 < px + bw - 4) {
+                    int h = (int)(maxBuildingH * (0.35 + 0.65 * ((seed * (bi + 3)) % 100) / 100.0));
+                    int w = 8 + (seed * (bi + 7)) % 10;
+                    if (bx2 + w > px + bw - 4) break;
 
-                int numBuildings = (int)(bw / 22);
-                for (int i = 0; i < numBuildings; i++) {
-                    double bx2 = px + 4 + i * 22;
-                    double bHeight = 10 + (i % 3) * 8;
-                    gc.setFill(Color.rgb(160 + i * 10, 195 + i * 5, 240));
-                    gc.fillRect(bx2, py + bh - 10 - bHeight, 14, bHeight);
-                    gc.setFill(Color.rgb(255, 240, 100, 0.85));
-                    gc.fillRect(bx2 + 2, py + bh - 10 - bHeight + 3, 3, 3);
-                    gc.fillRect(bx2 + 7, py + bh - 10 - bHeight + 3, 3, 3);
-                    if (bHeight > 16) {
-                        gc.fillRect(bx2 + 2, py + bh - 10 - bHeight + 9, 3, 3);
-                        gc.fillRect(bx2 + 7, py + bh - 10 - bHeight + 9, 3, 3);
+                    int r = 140 + (seed * bi) % 60;
+                    int g = 150 + (seed * (bi+1)) % 50;
+                    int b = 170 + (seed * (bi+2)) % 55;
+                    gc.setFill(Color.rgb(r, g, b));
+                    gc.fillRect(bx2, py + bh - h, w, h);
+
+                    gc.setFill(Color.rgb(r - 20, g - 20, b - 15));
+                    gc.fillRect(bx2, py + bh - h, w, 3);
+                    gc.fillRect(bx2, py + bh - h, 2, h);
+
+                    gc.setFill(Color.rgb(255, 240, 140, 0.8));
+                    for (int row = 0; row < h - 6; row += 6) {
+                        for (int col = 2; col < w - 3; col += 5) {
+                            if ((seed + row + col) % 3 != 0)
+                                gc.fillRect(bx2 + col, py + bh - h + 4 + row, 3, 4);
+                        }
                     }
+
+                    gc.setFill(Color.rgb(200, 220, 255, 0.15));
+                    gc.fillRect(bx2 + w - 3, py + bh - h, 3, h);
+
+                    bx2 += w + 2;
+                    bi++;
                 }
 
-                gc.setStroke(Color.rgb(100, 150, 220, 0.9));
-                gc.setLineWidth(2);
-                gc.strokeRect(px + 1, py + 1, bw - 2, bh - 2);
-
-                gc.setFill(Color.rgb(220, 235, 255));
-                gc.setFont(Font.font("SansSerif", FontWeight.BOLD, Math.min(11, bw / 4)));
-                gc.setTextAlign(TextAlignment.CENTER);
-                gc.fillText("CITY", px + bw / 2.0, py + 12);
+                gc.setStroke(Color.rgb(120, 160, 255, 0.6));
+                gc.setLineWidth(1.5);
+                gc.strokeRect(px + 0.5, py + 0.5, bw - 1, bh - 1);
                 gc.setLineWidth(1);
             }
         }
@@ -873,47 +794,55 @@ public class GameView {
 
     private void drawFacilityBlocks(GraphicsContext gc) {
         boolean[][] visited = new boolean[gameMap.getWidth()][gameMap.getHeight()];
-
         for (int x = 0; x < gameMap.getWidth(); x++) {
             for (int y = 0; y < gameMap.getHeight(); y++) {
-                if (visited[x][y]) continue;
-                if (gameMap.getTile(x, y).getType() != TileType.FACILITY) continue;
-
+                if (visited[x][y] || gameMap.getTile(x, y).getType() != TileType.FACILITY) continue;
                 int endX = x, endY = y;
-                while (endX + 1 < gameMap.getWidth() && gameMap.getTile(endX + 1, y).getType() == TileType.FACILITY) endX++;
+                while (endX + 1 < gameMap.getWidth()  && gameMap.getTile(endX + 1, y).getType() == TileType.FACILITY) endX++;
                 while (endY + 1 < gameMap.getHeight() && gameMap.getTile(x, endY + 1).getType() == TileType.FACILITY) endY++;
-
                 for (int bx = x; bx <= endX; bx++)
-                    for (int by = y; by <= endY; by++)
-                        visited[bx][by] = true;
+                    for (int by = y; by <= endY; by++) visited[bx][by] = true;
 
                 double px = x * BASE_TILE_SIZE;
                 double py = y * BASE_TILE_SIZE;
                 double bw = (endX - x + 1) * BASE_TILE_SIZE;
                 double bh = (endY - y + 1) * BASE_TILE_SIZE;
 
-                gc.setFill(Color.rgb(85, 55, 25));
+                gc.setFill(Color.rgb(72, 55, 38));
                 gc.fillRect(px, py, bw, bh);
 
-                gc.setFill(Color.rgb(160, 110, 55));
-                gc.fillRect(px + 4, py + bh - 16, bw - 8, 14);
+                gc.setFill(Color.rgb(110, 85, 55));
+                gc.fillRect(px + 3, py + bh * 0.35, bw - 6, bh * 0.55);
 
-                gc.setFill(Color.rgb(100, 100, 110));
-                gc.fillRect(px + bw * 0.25 - 3, py + bh * 0.25, 7, bh * 0.5);
-                gc.fillRect(px + bw * 0.65 - 3, py + bh * 0.18, 7, bh * 0.55);
+                gc.setFill(Color.rgb(130, 100, 65));
+                gc.fillRect(px + 3, py + bh * 0.35, bw - 6, 4);
 
-                gc.setFill(Color.rgb(200, 200, 200, 0.35));
-                gc.fillOval(px + bw * 0.25 - 4, py + bh * 0.22 - 6, 10, 10);
-                gc.fillOval(px + bw * 0.65 - 4, py + bh * 0.15 - 6, 10, 10);
+                gc.setFill(Color.rgb(55, 55, 60));
+                double ch1X = px + bw * 0.28;
+                double ch2X = px + bw * 0.62;
+                double chW  = bw * 0.10;
+                double chH  = bh * 0.48;
+                gc.fillRect(ch1X, py + bh * 0.05, chW, chH);
+                gc.fillRect(ch2X, py + bh * 0.08, chW, chH * 0.9);
 
-                gc.setStroke(Color.rgb(200, 130, 50, 0.9));
-                gc.setLineWidth(2);
-                gc.strokeRect(px + 1, py + 1, bw - 2, bh - 2);
+                gc.setFill(Color.rgb(70, 70, 75));
+                gc.fillRect(ch1X - 2, py + bh * 0.05, chW + 4, 3);
+                gc.fillRect(ch2X - 2, py + bh * 0.08, chW + 4, 3);
 
-                gc.setFill(Color.rgb(240, 200, 140));
-                gc.setFont(Font.font("SansSerif", FontWeight.BOLD, Math.min(10, bw / 4)));
-                gc.setTextAlign(TextAlignment.CENTER);
-                gc.fillText("FACILITY", px + bw / 2.0, py + 12);
+                gc.setFill(Color.rgb(200, 200, 210, 0.25));
+                gc.fillOval(ch1X - 3, py + bh * 0.02, chW + 6, chW + 4);
+                gc.fillOval(ch2X - 3, py + bh * 0.05, chW + 6, chW + 4);
+
+                gc.setFill(Color.rgb(90, 70, 45, 0.6));
+                double wSize = 5;
+                gc.fillRect(px + bw * 0.12, py + bh * 0.48, wSize, wSize);
+                gc.fillRect(px + bw * 0.22, py + bh * 0.48, wSize, wSize);
+                gc.fillRect(px + bw * 0.68, py + bh * 0.48, wSize, wSize);
+                gc.fillRect(px + bw * 0.78, py + bh * 0.48, wSize, wSize);
+
+                gc.setStroke(Color.rgb(180, 130, 60, 0.7));
+                gc.setLineWidth(1.5);
+                gc.strokeRect(px + 0.5, py + 0.5, bw - 1, bh - 1);
                 gc.setLineWidth(1);
             }
         }
@@ -921,16 +850,16 @@ public class GameView {
 
     private void drawOverlays(GraphicsContext gc, Tile tile, double px, double py) {
         if (tile.hasStop() && tile.getType() == TileType.ROAD) {
-            double cx = px + BASE_TILE_SIZE / 2.0;
-            double cy = py + BASE_TILE_SIZE / 2.0;
-            gc.setFill(Color.rgb(255, 220, 0, 0.9));
-            gc.fillOval(px + 7, py + 7, BASE_TILE_SIZE - 14, BASE_TILE_SIZE - 14);
-            gc.setStroke(Color.rgb(200, 120, 0));
-            gc.setLineWidth(1.5);
-            gc.strokeOval(px + 7, py + 7, BASE_TILE_SIZE - 14, BASE_TILE_SIZE - 14);
-            gc.setFill(Color.rgb(60, 30, 0));
-            gc.setFont(Font.font("Monospace", FontWeight.BOLD, 10));
-            gc.fillText("S", cx, cy + 4);
+            double T  = BASE_TILE_SIZE;
+            double cx = px + T / 2.0;
+            double cy = py + T / 2.0;
+            gc.setFill(Color.rgb(0, 80, 200, 0.9));
+            gc.fillRoundRect(cx - 7, py + 3, 14, 10, 3, 3);
+            gc.setFill(Color.WHITE);
+            gc.setFont(Font.font("SansSerif", FontWeight.BOLD, 7));
+            gc.fillText("BUS", cx, py + 11);
+            gc.setFill(Color.rgb(80, 80, 85));
+            gc.fillRect(cx - 1, py + 13, 2, T - 16);
         }
         gc.setLineWidth(1);
         gc.setLineDashes(0);

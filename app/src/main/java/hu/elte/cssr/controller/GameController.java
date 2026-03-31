@@ -13,7 +13,8 @@ public class GameController {
 
     // ── Build costs ─────────────────────────────────────────────────────────
     private static final int STARTING_CAPITAL    = 500_000;
-    private static final int ROAD_BUILD_COST     = 5_000;
+    private static final int ROAD_BUILD_COST        = 5_000;
+    private static final int ROAD_FOREST_EXTRA_COST = 3_000;
     private static final int ROAD_DEMOLISH_REFUND= 2_500;
     private static final int STOP_BUILD_COST     = 10_000;
     private static final int STOP_DEMOLISH_REFUND= 5_000;
@@ -30,6 +31,7 @@ public class GameController {
     private TimeManager    timeManager;
     private VehicleManager vehicleManager;
     private GameView       currentGameView;
+    private hu.elte.cssr.model.ForestManager forestManager;
     private AnimationTimer gameLoop;
     private long           lastFrameNanos;
 
@@ -57,8 +59,13 @@ public class GameController {
         this.gameMap        = new GameMap(size.width, size.height);
         this.timeManager    = new TimeManager();
         this.vehicleManager = new VehicleManager();
+        this.forestManager  = new hu.elte.cssr.model.ForestManager(this.gameMap);
 
         currentGameView = new GameView(stage, this, gameMap, economy);
+        stage.setResizable(true);
+        javafx.geometry.Rectangle2D screen = javafx.stage.Screen.getPrimary().getVisualBounds();
+        stage.setX(screen.getMinX()); stage.setY(screen.getMinY());
+        stage.setWidth(screen.getWidth()); stage.setHeight(screen.getHeight());
         stage.setScene(currentGameView.createScene());
         stage.setTitle("Mini Transport Tycoon — Playing");
         stage.show();
@@ -94,6 +101,7 @@ public class GameController {
         float dt = TimeManager.TICK_DURATION_SECONDS;
         for (City              c : gameMap.getCities())     c.update(dt);
         for (IndustrialFacility f : gameMap.getFacilities()) f.update(dt);
+        if (forestManager  != null) forestManager.update(dt);
         vehicleManager.updateAll(dt, gameMap);
         if (currentGameView != null) currentGameView.redrawMap();
     }
@@ -117,8 +125,11 @@ public class GameController {
     // ── Road ──────────────────────────────────────────────────────────────────
     public boolean buildRoad(int x, int y) {
         if (!gameMap.canBuildRoad(x, y)) return false;
-        if (economy.getCapital() < ROAD_BUILD_COST) return false;
-        if (gameMap.buildRoad(x, y)) { economy.deductCost(ROAD_BUILD_COST); refreshGameHud(); return true; }
+        Tile t = gameMap.getTile(x, y);
+        int cost = ROAD_BUILD_COST;
+        if (t != null && t.getType() == hu.elte.cssr.model.TileType.FOREST) cost += ROAD_FOREST_EXTRA_COST;
+        if (economy.getCapital() < cost) return false;
+        if (gameMap.buildRoad(x, y)) { economy.deductCost(cost); refreshGameHud(); return true; }
         return false;
     }
 
