@@ -4,7 +4,8 @@ public class Tile {
     private final int x;
     private final int y;
     private TileType type;
-    private boolean hasStop; // Road tiles can have stops
+    private boolean hasStop;
+    private int treeCount = 0;
 
     public Tile(int x, int y) {
         this.x = x;
@@ -17,10 +18,13 @@ public class Tile {
     public int getY() { return y; }
     public TileType getType() { return type; }
     public void setType(TileType type) { this.type = type; }
-    
+
     public boolean hasStop() { return hasStop; }
     public void setStop(boolean stop) { this.hasStop = stop; }
-    
+
+    public int getTreeCount() { return treeCount; }
+    public void setTreeCount(int count) { this.treeCount = Math.max(0, Math.min(4, count)); }
+
     public boolean isPassable() { return type != TileType.WATER; }
     public boolean isRoad() { return type == TileType.ROAD; }
 }
