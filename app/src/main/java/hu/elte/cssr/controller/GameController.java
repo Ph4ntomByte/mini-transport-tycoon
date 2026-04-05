@@ -59,6 +59,7 @@ public class GameController {
         this.gameMap        = new GameMap(size.width, size.height);
         this.timeManager    = new TimeManager();
         this.vehicleManager = new VehicleManager();
+        new hu.elte.cssr.model.WaterGenerator(this.gameMap, size.width * 31L + size.height).generate();
         this.forestManager  = new hu.elte.cssr.model.ForestManager(this.gameMap);
 
         currentGameView = new GameView(stage, this, gameMap, economy);
@@ -152,6 +153,21 @@ public class GameController {
         economy.addIncome(STOP_DEMOLISH_REFUND);
         refreshGameHud();
         return true;
+    }
+
+    // ── Bridges ───────────────────────────────────────────────────────────────
+    public boolean buildBridge(int x, int y, hu.elte.cssr.model.BridgeType type) {
+        if (economy.getCapital() < type.cost) return false;
+        if (gameMap.buildBridge(x, y, type)) {
+            economy.deductCost(type.cost);
+            refreshGameHud();
+            return true;
+        }
+        return false;
+    }
+
+    public boolean canBuildBridge(int x, int y, hu.elte.cssr.model.BridgeType type) {
+        return economy.getCapital() >= type.cost && gameMap.canBuildBridge(x, y, type);
     }
 
     // ── Routes ────────────────────────────────────────────────────────────────
