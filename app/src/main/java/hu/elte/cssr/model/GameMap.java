@@ -37,28 +37,12 @@ public class GameMap {
     }
 
     private void placeCitiesAndFacilities() {
-        int w = width;
-        int h = height;
-
-        placeCity(2,             2,             3, 3, "Northville", 500);
-        placeCity(w / 2 - 1,     2,             3, 3, "Midtown",    700);
-        placeCity(w - 6,         2,             3, 3, "Eastburg",   750);
-        placeCity(2,             h / 3 - 1,     3, 3, "Westgate",   600);
-        placeCity(w - 6,         h / 3 - 1,     3, 3, "Eastport",   650);
-        placeCity(2,             h * 2 / 3 - 1, 3, 3, "Riverside",  580);
-        placeCity(w - 6,         h * 2 / 3 - 1, 3, 3, "Hilltop",    620);
-        placeCity(2,             h - 6,         3, 3, "Southton",   600);
-        placeCity(w / 2 - 1,     h - 6,         3, 3, "Centerton",  800);
-        placeCity(w - 6,         h - 6,         3, 3, "Farfield",   550);
-
-        placeFacility(w / 4,         h / 4,         2, 2, "Iron Mine",   GoodsType.IRON_ORE, new ArrayList<>(),                                 100, 5, 0);
-        placeFacility(w * 3 / 4 - 2, h / 4,         2, 2, "Coal Mine",   GoodsType.COAL,     new ArrayList<>(),                                 100, 5, 0);
-        placeFacility(w / 2 - 1,     h / 3,         2, 2, "Sawmill",     GoodsType.WOOD,     new ArrayList<>(),                                 100, 5, 0);
-        placeFacility(w / 4,         h / 2 - 1,     2, 2, "Steel Works", GoodsType.STEEL,    Arrays.asList(GoodsType.IRON_ORE, GoodsType.COAL), 100, 3, 2);
-        placeFacility(w * 3 / 4 - 2, h / 2 - 1,     2, 2, "Factory",     GoodsType.STEEL,    Arrays.asList(GoodsType.IRON_ORE),                 100, 4, 1);
-        placeFacility(w / 2 - 1,     h * 2 / 3 - 1, 2, 2, "Lumber Mill", GoodsType.WOOD,     new ArrayList<>(),                                 100, 5, 0);
-        placeFacility(w / 4,         h * 3 / 4 - 1, 2, 2, "Mine",        GoodsType.IRON_ORE, new ArrayList<>(),                                 100, 5, 0);
-        placeFacility(w * 3 / 4 - 2, h * 3 / 4 - 1, 2, 2, "Forge",      GoodsType.STEEL,    Arrays.asList(GoodsType.IRON_ORE, GoodsType.COAL), 100, 3, 2);
+        placeCity(2, 2, 3, 3, "Northville", 500);
+        placeCity(10, 2, 3, 3, "Eastburg", 750);
+        placeCity(2, 10, 3, 3, "Southton", 600);
+        placeFacility(6, 6, 2, 2, "Iron Mine", GoodsType.IRON_ORE, new ArrayList<>(), 100, 5, 0);
+        placeFacility(12, 8, 2, 2, "Sawmill", GoodsType.WOOD, new ArrayList<>(), 100, 5, 0);
+        placeFacility(4, 14, 2, 2, "Steel Works", GoodsType.STEEL, Arrays.asList(GoodsType.IRON_ORE, GoodsType.COAL), 100, 3, 2);
     }
 
     private void placeCity(int startX, int startY, int w, int h, String name, int population) {
@@ -278,6 +262,32 @@ public class GameMap {
         }
         Collections.reverse(path);
         return path;
+    }
+
+    public boolean canBuildBridge(int x, int y, BridgeType type) {
+        if (!inBounds(x, y)) return false;
+        return tiles[x][y].getType() == TileType.WATER;
+    }
+
+    public boolean buildBridge(int x, int y, BridgeType type) {
+        if (!canBuildBridge(x, y, type)) return false;
+        Tile tile = tiles[x][y];
+        tile.setType(TileType.BRIDGE);
+        tile.setBridgeType(type);
+        Road road = new Road(tile);
+        road.setSpeedLimit((int)(type.speedLimit * 10));
+        roads.put(tile, road);
+        for (Direction d : Direction.values()) {
+            int nx = x + d.dx;
+            int ny = y + d.dy;
+            if (!inBounds(nx, ny)) continue;
+            Road neighbor = roads.get(tiles[nx][ny]);
+            if (neighbor != null) {
+                road.connect(d, neighbor);
+                neighbor.connect(d.opposite(), road);
+            }
+        }
+        return true;
     }
 
     public int getWidth() { return width; }
