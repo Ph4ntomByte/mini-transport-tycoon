@@ -48,7 +48,8 @@ public class GameView {
         BUILD_ROAD("Build Road", "$5,000"),
         DEMOLISH_ROAD("Demolish Road", "+$2,500"),
         PLACE_STOP("Place Stop", "$10,000"),
-        REMOVE_STOP("Remove Stop", "+$5,000");
+        REMOVE_STOP("Remove Stop", "+$5,000"),
+        BUILD_BRIDGE("Build Bridge", "varies");
 
         final String label;
         final String cost;
@@ -70,7 +71,9 @@ public class GameView {
     private boolean wasDragged = false;
 
     private Tool   selectedTool = Tool.NONE;
-    private Button buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn;
+    private Button buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn, bridgeBtn;
+    private hu.elte.cssr.model.BridgeType selectedBridgeType = hu.elte.cssr.model.BridgeType.WOODEN;
+    private javafx.scene.layout.VBox bridgePanel;
 
     private final Label capitalLabel = new Label("$50,000");
     private final Label speedLabel   = new Label("1×");
@@ -201,15 +204,32 @@ public class GameView {
         demolishRoadBtn = toolButton("💥 Demolish Road", "+$2,500", Tool.DEMOLISH_ROAD);
         placeStopBtn    = toolButton("🚏 Place Stop",    "$10,000", Tool.PLACE_STOP);
         removeStopBtn   = toolButton("✕ Remove Stop",   "+$5,000", Tool.REMOVE_STOP);
+        bridgeBtn       = toolButton("🌉 Build Bridge",  "varies",  Tool.BUILD_BRIDGE);
 
-        for (Button btn : new Button[]{buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn}) {
+        for (Button btn : new Button[]{buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn, bridgeBtn}) {
             btn.setMaxWidth(Double.MAX_VALUE);
         }
+
+        Label costHeader = new Label("COST REFERENCE");
+        costHeader.setStyle("-fx-font-size: 9; -fx-font-weight: bold; -fx-text-fill: " + C_TEXT_DIM + "; -fx-padding: 8 0 4 0;");
+
+        VBox costs = new VBox(3,
+            costLine("Build Road",    "$5,000"),
+            costLine("Clear Forest",   "$8,000"),
+            costLine("Wooden Bridge",  "$2,000/tile"),
+            costLine("Stone Bridge",   "$6,000/tile"),
+            costLine("Steel Bridge",   "$15,000/tile"),
+            costLine("Demolish Road", "+$2,500"),
+            costLine("Place Stop",    "$10,000"),
+            costLine("Remove Stop",   "+$5,000")
+        );
 
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
 
-        VBox panel = new VBox(6, header, styledSeparator(), buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn, spacer, costHeader, costs);
+        bridgePanel = buildBridgePanel();
+
+        VBox panel = new VBox(6, header, styledSeparator(), buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn, bridgeBtn, bridgePanel, spacer, costHeader, costs);
         panel.setPadding(new Insets(10, 8, 10, 8));
         panel.setPrefWidth(140);
         panel.setStyle(
@@ -374,11 +394,56 @@ public class GameView {
         demolishRoadBtn.setStyle(toolBtnStyle(tool == Tool.DEMOLISH_ROAD));
         placeStopBtn.setStyle(toolBtnStyle(tool    == Tool.PLACE_STOP));
         removeStopBtn.setStyle(toolBtnStyle(tool   == Tool.REMOVE_STOP));
+        bridgeBtn.setStyle(toolBtnStyle(tool       == Tool.BUILD_BRIDGE));
+        if (bridgePanel != null) bridgePanel.setVisible(tool == Tool.BUILD_BRIDGE);
         if (mapViewport != null) {
             mapViewport.setCursor(tool == Tool.NONE ? Cursor.OPEN_HAND : Cursor.CROSSHAIR);
         }
         updateStatusText(0, 0);
     }
+
+
+    private javafx.scene.layout.VBox buildBridgePanel() {
+        javafx.scene.layout.VBox panel = new javafx.scene.layout.VBox(4);
+        panel.setVisible(false);
+        panel.setStyle("-fx-padding: 4 0 0 0;");
+
+        for (hu.elte.cssr.model.BridgeType bt : hu.elte.cssr.model.BridgeType.values()) {
+            Button b = new Button(bt.displayName + "\n$" + String.format("%,d", bt.cost) + " / " + bt.maxSpan + " tiles");
+            b.setMaxWidth(Double.MAX_VALUE);
+            b.setStyle(toolBtnStyle(bt == selectedBridgeType));
+            b.setOnAction(e -> {
+                selectedBridgeType = bt;
+                buildBridgePanel();
+                panel.getChildren().forEach(n -> {
+                    if (n instanceof Button btn) {
+                        hu.elte.cssr.model.BridgeType btype = hu.elte.cssr.model.BridgeType.values()[panel.getChildren().indexOf(btn)];
+                        btn.setStyle(toolBtnStyle(btype == selectedBridgeType));
+                    }
+                });
+                statusLabel.setText("Bridge: " + bt.displayName + " ($" + String.format("%,d", bt.cost) + ") — click any water tile to place");
+            });
+            panel.getChildren().add(b);
+        }
+        return panel;
+    }
+
+    private boolean handleBridgeClick(int tx, int ty) {
+        if (!controller.canBuildBridge(tx, ty, selectedBridgeType)) {
+            Tile t = gameMap.getTile(tx, ty);
+            if (t == null || t.getType() != TileType.WATER) {
+                statusLabel.setText("Bridge tool: click a water tile.");
+            } else {
+                statusLabel.setText("Not enough capital for " + selectedBridgeType.displayName
+                    + " ($" + String.format("%,d", selectedBridgeType.cost) + ").");
+            }
+            return false;
+        }
+        boolean ok = controller.buildBridge(tx, ty, selectedBridgeType);
+        if (ok) statusLabel.setText(selectedBridgeType.displayName + " placed at (" + tx + "," + ty + ").");
+        return ok;
+    }
+
 
     private Pane buildMapArea() {
         int canvasW = gameMap.getWidth()  * BASE_TILE_SIZE;
@@ -427,6 +492,7 @@ public class GameView {
                     case DEMOLISH_ROAD -> ok = controller.demolishRoad(tx, ty);
                     case PLACE_STOP    -> ok = controller.placeStop(tx, ty);
                     case REMOVE_STOP   -> ok = controller.removeStop(tx, ty);
+                    case BUILD_BRIDGE   -> ok = handleBridgeClick(tx, ty);
                     default            -> {}
                 }
                 if (ok) redrawMap();
@@ -564,7 +630,8 @@ public class GameView {
                 drawGrassTile(gc, x, y, px, py);
             }
             case FOREST -> drawForestTile(gc, x, y, px, py);
-            case WATER  -> drawWaterTile(gc, px, py);
+            case WATER  -> drawWaterTileAt(gc, px, py, x, y);
+            case BRIDGE -> drawBridgeTile(gc, tile, x, y, px, py);
             case GARAGE -> {
                 drawGrassTile(gc, x, y, px, py);
                 gc.setFill(Color.rgb(180, 100, 0));
@@ -638,27 +705,175 @@ public class GameView {
         }
     }
 
-    private void drawWaterTile(GraphicsContext gc, double px, double py) {
+
+    private void drawBridgeTile(GraphicsContext gc, hu.elte.cssr.model.Tile tile, int x, int y, double px, double py) {
         double T  = BASE_TILE_SIZE;
-        double cy = py + T / 2.0;
-        gc.setFill(Color.rgb(40, 100, 200));
+        drawWaterTileAt(gc, px, py, x, y);
+
+        hu.elte.cssr.model.BridgeType bt = tile.getBridgeType();
+        boolean nh = isRoadOrBridge(x - 1, y) || isRoadOrBridge(x + 1, y);
+
+        Color deck, rail, beam;
+        if (bt == null || bt == hu.elte.cssr.model.BridgeType.WOODEN) {
+            deck = Color.rgb(175, 125, 65);
+            rail = Color.rgb(140, 95,  45);
+            beam = Color.rgb(120, 80,  35);
+        } else if (bt == hu.elte.cssr.model.BridgeType.STONE) {
+            deck = Color.rgb(148, 140, 130);
+            rail = Color.rgb(110, 105, 98);
+            beam = Color.rgb(90,  85,  80);
+        } else {
+            deck = Color.rgb(95,  108, 122);
+            rail = Color.rgb(65,  78,  92);
+            beam = Color.rgb(45,  58,  72);
+        }
+
+        double roadW = T * 0.44;
+        double roadOff = T * 0.28;
+
+        if (nh) {
+            // Horizontal bridge
+            gc.setFill(beam);
+            gc.fillRect(px, py + roadOff - 3, T, roadW + 6);
+
+            gc.setFill(deck);
+            gc.fillRect(px, py + roadOff, T, roadW);
+
+            // Road surface markings
+            gc.setFill(Color.rgb(85, 85, 89));
+            gc.fillRect(px, py + roadOff + 2, T, roadW - 4);
+            gc.setStroke(Color.rgb(230, 215, 60, 0.7));
+            gc.setLineDashes(5, 4);
+            gc.setLineWidth(1.5);
+            gc.strokeLine(px + 2, py + T / 2.0, px + T - 2, py + T / 2.0);
+            gc.setLineDashes(0);
+
+            // Railings
+            gc.setFill(rail);
+            gc.fillRect(px, py + roadOff - 3, T, 3);
+            gc.fillRect(px, py + roadOff + roadW, T, 3);
+
+            // Posts
+            gc.setFill(beam);
+            for (double bx = px + 3; bx < px + T; bx += 8) {
+                gc.fillRect(bx, py + roadOff - 5, 2.5, 7);
+                gc.fillRect(bx, py + roadOff + roadW - 1, 2.5, 7);
+            }
+        } else {
+            // Vertical bridge
+            gc.setFill(beam);
+            gc.fillRect(px + roadOff - 3, py, roadW + 6, T);
+
+            gc.setFill(deck);
+            gc.fillRect(px + roadOff, py, roadW, T);
+
+            gc.setFill(Color.rgb(85, 85, 89));
+            gc.fillRect(px + roadOff + 2, py, roadW - 4, T);
+            gc.setStroke(Color.rgb(230, 215, 60, 0.7));
+            gc.setLineDashes(5, 4);
+            gc.setLineWidth(1.5);
+            gc.strokeLine(px + T / 2.0, py + 2, px + T / 2.0, py + T - 2);
+            gc.setLineDashes(0);
+
+            gc.setFill(rail);
+            gc.fillRect(px + roadOff - 3, py, 3, T);
+            gc.fillRect(px + roadOff + roadW, py, 3, T);
+
+            gc.setFill(beam);
+            for (double by = py + 3; by < py + T; by += 8) {
+                gc.fillRect(px + roadOff - 5, by, 7, 2.5);
+                gc.fillRect(px + roadOff + roadW - 1, by, 7, 2.5);
+            }
+        }
+        gc.setLineWidth(1);
+    }
+
+    private boolean isRoadOrBridge(int x, int y) {
+        if (!gameMap.inBounds(x, y)) return false;
+        hu.elte.cssr.model.TileType t = gameMap.getTile(x, y).getType();
+        return t == hu.elte.cssr.model.TileType.ROAD || t == hu.elte.cssr.model.TileType.BRIDGE;
+    }
+
+    private boolean isWaterOrBridge(int x, int y) {
+        if (!gameMap.inBounds(x, y)) return false;
+        TileType t = gameMap.getTile(x, y).getType();
+        return t == TileType.WATER || t == TileType.BRIDGE;
+    }
+
+    private void drawWaterTile(GraphicsContext gc, double px, double py) {
+        drawWaterTileAt(gc, px, py, -1, -1);
+    }
+
+    private void drawWaterTileAt(GraphicsContext gc, double px, double py, int tx, int ty) {
+        double T = BASE_TILE_SIZE;
+
+        boolean wN = tx < 0 || isWaterOrBridge(tx, ty - 1);
+        boolean wS = tx < 0 || isWaterOrBridge(tx, ty + 1);
+        boolean wE = tx < 0 || isWaterOrBridge(tx + 1, ty);
+        boolean wW = tx < 0 || isWaterOrBridge(tx - 1, ty);
+        boolean wNE = tx < 0 || isWaterOrBridge(tx + 1, ty - 1);
+        boolean wNW = tx < 0 || isWaterOrBridge(tx - 1, ty - 1);
+        boolean wSE = tx < 0 || isWaterOrBridge(tx + 1, ty + 1);
+        boolean wSW = tx < 0 || isWaterOrBridge(tx - 1, ty + 1);
+
+        Color deep    = Color.rgb(35,  90, 185);
+        Color mid     = Color.rgb(45, 110, 205);
+        Color shallow = Color.rgb(80, 150, 220);
+        Color shore   = Color.rgb(100, 170, 230, 0.6);
+        Color sand    = Color.rgb(185, 165, 110);
+        Color foam    = Color.rgb(200, 225, 255, 0.55);
+
+        gc.setFill(deep);
         gc.fillRect(px, py, T, T);
-        gc.setFill(Color.rgb(55, 120, 220));
-        gc.fillRect(px, py, T, T * 0.5);
-        gc.setFill(Color.rgb(70, 140, 235, 0.4));
-        gc.fillRect(px, py + T * 0.25, T, T * 0.15);
-        gc.setStroke(Color.rgb(180, 220, 255, 0.5));
-        gc.setLineWidth(1.5);
-        gc.strokeLine(px + 3,  cy - 3, px + 11, cy - 5);
-        gc.strokeLine(px + 14, cy - 3, px + 26, cy - 5);
-        gc.strokeLine(px + 3,  cy + 4, px + 11, cy + 2);
-        gc.strokeLine(px + 14, cy + 4, px + 26, cy + 2);
+
+        gc.setFill(mid);
+        gc.fillRect(px + 3, py + 3, T - 6, T - 6);
+
+        gc.setFill(shallow);
+        gc.fillRect(px + 7, py + 7, T - 14, T - 14);
+
+        // Shore edges - sand strip + foam where water meets land
+        double s = 4;
+        if (!wN) {
+            gc.setFill(sand);    gc.fillRect(px, py, T, s);
+            gc.setFill(foam);    gc.fillRect(px, py + s, T, 2.5);
+        }
+        if (!wS) {
+            gc.setFill(sand);    gc.fillRect(px, py + T - s, T, s);
+            gc.setFill(foam);    gc.fillRect(px, py + T - s - 2.5, T, 2.5);
+        }
+        if (!wW) {
+            gc.setFill(sand);    gc.fillRect(px, py, s, T);
+            gc.setFill(foam);    gc.fillRect(px + s, py, 2.5, T);
+        }
+        if (!wE) {
+            gc.setFill(sand);    gc.fillRect(px + T - s, py, s, T);
+            gc.setFill(foam);    gc.fillRect(px + T - s - 2.5, py, 2.5, T);
+        }
+
+        // Inner corners - diagonal shore where two land edges meet
+        if (!wN && !wW) { gc.setFill(sand); gc.fillOval(px - 2, py - 2, s * 2.5, s * 2.5); }
+        if (!wN && !wE) { gc.setFill(sand); gc.fillOval(px + T - s * 1.5, py - 2, s * 2.5, s * 2.5); }
+        if (!wS && !wW) { gc.setFill(sand); gc.fillOval(px - 2, py + T - s * 1.5, s * 2.5, s * 2.5); }
+        if (!wS && !wE) { gc.setFill(sand); gc.fillOval(px + T - s * 1.5, py + T - s * 1.5, s * 2.5, s * 2.5); }
+
+        // Animated-look ripples in the deep centre
+        gc.setStroke(Color.rgb(100, 160, 230, 0.35));
+        gc.setLineWidth(1);
+        double cx = px + T / 2.0;
+        double cy = py + T / 2.0;
+        int seed = (tx < 0 ? 0 : tx * 3 + ty * 7);
+        double rx = cx + ((seed % 5) - 2) * 2;
+        double ry = cy + (((seed / 5) % 5) - 2) * 1.5;
+        gc.strokeOval(rx - 5, ry - 2.5, 10, 5);
+        gc.strokeOval(rx - 3, ry - 1.5, 6, 3);
+        gc.setLineWidth(1);
     }
 
     private boolean isRoadConnected(int x, int y) {
         if (!gameMap.inBounds(x, y)) return false;
         TileType t = gameMap.getTile(x, y).getType();
-        return t == TileType.ROAD;
+        return t == TileType.ROAD || t == TileType.BRIDGE;
     }
 
     private void drawRoadTile(GraphicsContext gc, int x, int y, double px, double py) {

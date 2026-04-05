@@ -5,7 +5,8 @@ public class Tile {
     private final int y;
     private TileType type;
     private boolean hasStop;
-    private int treeCount = 0;
+    private int treeCount  = 0;
+    private BridgeType bridgeType = null;
 
     public Tile(int x, int y) {
         this.x = x;
@@ -24,6 +25,9 @@ public class Tile {
 
     public int getTreeCount() { return treeCount; }
     public void setTreeCount(int count) { this.treeCount = Math.max(0, Math.min(4, count)); }
+
+    public BridgeType getBridgeType() { return bridgeType; }
+    public void setBridgeType(BridgeType bt) { this.bridgeType = bt; }
 
     public boolean isPassable() { return type != TileType.WATER; }
     public boolean isRoad() { return type == TileType.ROAD; }
