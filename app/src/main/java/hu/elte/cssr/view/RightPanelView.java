@@ -12,6 +12,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
 import javafx.scene.layout.*;
 
@@ -32,6 +33,7 @@ class RightPanelView implements ViewConstants {
     private Button createRouteBtn;
     private Label routeHintLabel;
     private final Map<Stop, CheckBox> stopChecks = new LinkedHashMap<>();
+    private String stopListSignature = "";
 
     RightPanelView(GameMap gameMap, GameController controller) {
         this.gameMap = gameMap;
@@ -42,6 +44,10 @@ class RightPanelView implements ViewConstants {
         Label routeCreatorHeader = panelHeader("ROUTE CREATOR");
         stopPickerBox = new VBox(3);
         stopPickerBox.setPadding(new Insets(2, 0, 2, 0));
+        ScrollPane stopScroll = panelScroll(stopPickerBox);
+        stopScroll.setPrefViewportHeight(110);
+        stopScroll.setMinHeight(95);
+        stopScroll.setMaxHeight(130);
 
         createRouteBtn = new Button("Create Route from Selected Stops");
         createRouteBtn.setMaxWidth(Double.MAX_VALUE);
@@ -59,22 +65,29 @@ class RightPanelView implements ViewConstants {
         routesListBox   = new VBox(4);
         vehiclesListBox = new VBox(4);
 
-        Region spacer = new Region();
-        VBox.setVgrow(spacer, Priority.ALWAYS);
+        ScrollPane routesScroll = panelScroll(routesListBox);
+        routesScroll.setPrefViewportHeight(175);
+        routesScroll.setMinHeight(140);
+
+        ScrollPane vehiclesScroll = panelScroll(vehiclesListBox);
+        vehiclesScroll.setMinHeight(140);
+        VBox.setVgrow(vehiclesScroll, Priority.ALWAYS);
 
         VBox panel = new VBox(6,
             routeCreatorHeader,
-            stopPickerBox,
+            stopScroll,
             createRouteBtn,
             routeHintLabel,
             styledSeparator(),
-            routesHeader, routesListBox,
+            routesHeader, routesScroll,
             styledSeparator(),
-            vehiclesHeader, vehiclesListBox,
-            spacer
+            vehiclesHeader, vehiclesScroll
         );
         panel.setPadding(new Insets(12, 10, 12, 10));
+        panel.setFillWidth(true);
         panel.setPrefWidth(220);
+        panel.setMinWidth(220);
+        panel.setMaxWidth(220);
         panel.setStyle(
             "-fx-background-color: " + C_PANEL + ";" +
             "-fx-border-color: " + C_BORDER + ";" +
@@ -89,7 +102,12 @@ class RightPanelView implements ViewConstants {
         if (routesListBox == null || vehiclesListBox == null) return;
         routesListBox.getChildren().clear();
         vehiclesListBox.getChildren().clear();
-        rebuildStopSelector();
+
+        String newSignature = buildStopListSignature();
+        if (!newSignature.equals(stopListSignature)) {
+            rebuildStopSelector();
+            stopListSignature = newSignature;
+        }
 
         List<Route> routes = gameMap.getRoutes();
         if (routes.isEmpty()) {
@@ -211,6 +229,14 @@ class RightPanelView implements ViewConstants {
         updateCreateRouteButtonState();
     }
 
+    private String buildStopListSignature() {
+        StringBuilder sb = new StringBuilder();
+        for (Stop stop : gameMap.getStops()) {
+            sb.append(stop.getTile().getX()).append(':').append(stop.getTile().getY()).append(';');
+        }
+        return sb.toString();
+    }
+
     private void createRouteFromSelection() {
         List<Stop> selectedStops = stopChecks.entrySet().stream()
             .filter(e -> e.getValue().isSelected())
@@ -277,6 +303,21 @@ class RightPanelView implements ViewConstants {
         Separator s = new Separator();
         s.setStyle("-fx-background-color: " + C_BORDER + ";");
         return s;
+    }
+
+    private ScrollPane panelScroll(Region content) {
+        ScrollPane sp = new ScrollPane(content);
+        sp.setFitToWidth(true);
+        sp.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        sp.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        sp.setPannable(true);
+        sp.setStyle(
+            "-fx-background: transparent;" +
+            "-fx-background-color: transparent;" +
+            "-fx-border-color: " + C_BORDER + ";" +
+            "-fx-border-radius: 4;"
+        );
+        return sp;
     }
 
     private String comboStyle() {

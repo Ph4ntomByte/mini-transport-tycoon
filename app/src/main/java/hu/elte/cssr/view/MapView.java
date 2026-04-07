@@ -34,7 +34,7 @@ class MapView implements ViewConstants {
             Consumer<String> statusUpdater, BiConsumer<Integer,Integer> cursorUpdater) {
         this.gameMap       = gameMap;
         this.controller    = controller;
-        this.renderer      = new MapRenderer(gameMap);
+        this.renderer      = new MapRenderer(gameMap, controller.getVehicleManager());
         this.statusUpdater = statusUpdater;
         this.cursorUpdater = cursorUpdater;
     }

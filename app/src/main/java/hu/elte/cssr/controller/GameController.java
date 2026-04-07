@@ -104,7 +104,9 @@ public class GameController {
         for (IndustrialFacility f : gameMap.getFacilities()) f.update(dt);
         if (forestManager  != null) forestManager.update(dt);
         vehicleManager.updateAll(dt, gameMap);
-        if (currentGameView != null) currentGameView.redrawMap();
+        if (currentGameView != null) {
+            currentGameView.redrawMap();
+        }
     }
 
     private void refreshGameHud() {
@@ -144,7 +146,12 @@ public class GameController {
     public boolean placeStop(int x, int y) {
         if (!gameMap.canPlaceStop(x, y)) return false;
         if (economy.getCapital() < STOP_BUILD_COST) return false;
-        if (gameMap.placeStop(x, y)) { economy.deductCost(STOP_BUILD_COST); refreshGameHud(); return true; }
+        if (gameMap.placeStop(x, y)) {
+            economy.deductCost(STOP_BUILD_COST);
+            refreshGameHud();
+            if (currentGameView != null) currentGameView.refreshRightPanel();
+            return true;
+        }
         return false;
     }
 
@@ -152,6 +159,7 @@ public class GameController {
         if (!gameMap.removeStop(x, y)) return false;
         economy.addIncome(STOP_DEMOLISH_REFUND);
         refreshGameHud();
+        if (currentGameView != null) currentGameView.refreshRightPanel();
         return true;
     }
 
@@ -172,7 +180,9 @@ public class GameController {
 
     // ── Routes ────────────────────────────────────────────────────────────────
     public Route createRoute(List<Stop> stops) {
-        return gameMap.createRoute(stops);
+        Route route = gameMap.createRoute(stops);
+        if (route != null && currentGameView != null) currentGameView.refreshRightPanel();
+        return route;
     }
 
     public void deleteRoute(Route route) {
@@ -180,6 +190,7 @@ public class GameController {
             vehicleManager.removeVehicle(route.getAssignedVehicle());
         }
         gameMap.removeRoute(route);
+        if (currentGameView != null) currentGameView.refreshRightPanel();
     }
 
     // ── Vehicles ──────────────────────────────────────────────────────────────
@@ -222,6 +233,7 @@ public class GameController {
         route.assignVehicle(v);
 
         refreshGameHud();
+        if (currentGameView != null) currentGameView.refreshRightPanel();
         return true;
     }
 
@@ -231,6 +243,7 @@ public class GameController {
             vehicleManager.removeVehicle(v);
             route.assignVehicle(null);
             refreshGameHud();
+            if (currentGameView != null) currentGameView.refreshRightPanel();
         }
     }
 

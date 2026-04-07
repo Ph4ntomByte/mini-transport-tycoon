@@ -71,7 +71,12 @@ public class GameView implements ViewConstants {
 
     public void updateTopBar(String capitalText, String speedText, String timeText) {
         topBar.update(capitalText, speedText, timeText);
-        rightPanel.refresh();
+    }
+
+    public void refreshRightPanel() {
+        if (rightPanel != null) {
+            rightPanel.refresh();
+        }
     }
 
     public void redrawMap() { mapView.redraw(); }
