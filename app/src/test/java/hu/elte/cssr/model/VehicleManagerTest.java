@@ -109,4 +109,46 @@ class VehicleManagerTest {
         manager.addVehicle(truck);
         assertTrue(manager.canEnterTile(truck, tile, Direction.EAST));
     }
+
+    @Test
+    void intersectionUsesFirstComeFirstServed() {
+        map.buildRoad(0, 1);
+        map.buildRoad(1, 1);
+        map.buildRoad(2, 1);
+        map.buildRoad(1, 0);
+        map.buildRoad(1, 2);
+
+        SmallTruck westToEast = new SmallTruck();
+        westToEast.setCurrentTile(map.getTile(0, 1));
+        Route routeA = new Route();
+        Stop a0 = new Stop(map.getTile(0, 1));
+        Stop a1 = new Stop(map.getTile(2, 1));
+        routeA.addStop(a0);
+        routeA.addStop(a1);
+        westToEast.setCurrentRoute(routeA);
+        westToEast.setCurrentTargetStop(a1);
+        westToEast.setPath(List.of(map.getTile(0, 1), map.getTile(1, 1), map.getTile(2, 1)));
+
+        SmallTruck northToSouth = new SmallTruck();
+        northToSouth.setCurrentTile(map.getTile(1, 0));
+        Route routeB = new Route();
+        Stop b0 = new Stop(map.getTile(1, 0));
+        Stop b1 = new Stop(map.getTile(1, 2));
+        routeB.addStop(b0);
+        routeB.addStop(b1);
+        northToSouth.setCurrentRoute(routeB);
+        northToSouth.setCurrentTargetStop(b1);
+        northToSouth.setPath(List.of(map.getTile(1, 0), map.getTile(1, 1), map.getTile(1, 2)));
+
+        manager.addVehicle(westToEast);
+        manager.addVehicle(northToSouth);
+
+        manager.updateAll(1.5f, map);
+        assertEquals(map.getTile(1, 1), westToEast.getCurrentTile());
+        assertEquals(map.getTile(1, 0), northToSouth.getCurrentTile());
+
+        manager.updateAll(1.5f, map);
+        assertEquals(map.getTile(2, 1), westToEast.getCurrentTile());
+        assertEquals(map.getTile(1, 1), northToSouth.getCurrentTile());
+    }
 }

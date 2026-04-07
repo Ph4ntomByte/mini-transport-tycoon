@@ -33,7 +33,7 @@ public class GameView implements ViewConstants {
     public Scene createScene() {
         topBar     = new TopBarView(controller, stage);
         toolbar    = new ToolbarView();
-        rightPanel = new RightPanelView(gameMap);
+        rightPanel = new RightPanelView(gameMap, controller);
         mapView    = new MapView(gameMap, controller,
             msg -> statusLabel.setText(msg),
             (tx, ty) -> statusLabel.setText(toolbar.getStatusPrefix() + "   |   Cursor: (" + tx + ", " + ty + ")")
