@@ -19,6 +19,8 @@ public class GameMap {
     private final List<Route> routes;
     private final List<City> cities;
     private final List<IndustrialFacility> facilities;
+    private final List<Garage> garages;
+    private final Map<Tile, Garage>garageMap;
 
     public GameMap(int width, int height) {
         this.width = width;
@@ -30,6 +32,9 @@ public class GameMap {
         this.routes = new ArrayList<>();
         this.cities = new ArrayList<>();
         this.facilities = new ArrayList<>();
+        this.garages = new ArrayList<>();
+        this.garageMap = new HashMap<>();
+
         for (int x = 0; x < width; x++)
             for (int y = 0; y < height; y++)
                 tiles[x][y] = new Tile(x, y);
@@ -67,9 +72,55 @@ public class GameMap {
         facilities.add(facility);
     }
 
+    private boolean hasAdjacentRoad(int x, int y) {
+        for (Direction dir : Direction.values()) {
+            int nx = x + dir.dx;
+            int ny = y + dir.dy;
+            if (!inBounds(nx, ny)) continue;
+
+            TIleType neighborType = tiles[nx][ny].getType();
+            if (neighborType == TileType.ROAD ||neighborType == TileType.BRIDGE || neighborType == TileType.STOP) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public Tile getTile(int x, int y) {
         if (!inBounds(x, y)) return null;
         return tiles[x][y];
+    }
+
+    public boolean canPlaceGarage(int x, int y) {
+        if (!inBounds(x, y)) return false;
+
+        Tile tile = tiles[x][y];
+        if (tile.getType() != TileType.EMPTY && tile.getType() != TileType.FOREST) {
+            return false;
+        }
+        return hasAdjacentRoad(x, y);
+    }
+
+    public boolean placeGarage (int x, int y) {
+        if (!canPlaceGarage(x, y)) return false;
+
+        Tile tile = tiles[x][y];
+        tile.setType(TileType.GARAGE);
+
+        Garage garage = new Garage(tile);
+        garages.add(garage);
+        garageMap(tile. garage);
+
+        return true;
+    }
+
+    public List <Garage> getGarages() {
+        return garages;
+    }
+
+    public Garage getGaragesAt (int x, int y) {
+        if (!inBounds(x, y)) return null;
+        return garageMap.get (tiles[x][y]);
     }
 
     public boolean canBuildRoad(int x, int y) {
