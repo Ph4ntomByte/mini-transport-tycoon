@@ -18,6 +18,7 @@ public class GameController {
     private static final int ROAD_DEMOLISH_REFUND= 2_500;
     private static final int STOP_BUILD_COST     = 10_000;
     private static final int STOP_DEMOLISH_REFUND= 5_000;
+    private static final int GARAGE_BUILD_COST = 25_000;
 
     // ── Vehicle purchase prices ──────────────────────────────────────────────
     public static final int MINI_BUS_COST    = 15_000;
@@ -233,6 +234,25 @@ public class GameController {
             refreshGameHud();
         }
     }
+
+    // ── Garage ────────────────────────────────────────────────────────────── 
+    public boolean buildGarage (int x, int y) {
+        if (!gameMap.canPlaceGarage(x, y)) return false;
+        if (economy.getCapital() < GARAGE_BUILD_COST) return false;
+
+        if (gameMap.placeGarage(x, y)) {
+            economy.deductCost(GARAGE_BUILD_COST);
+            refreshGameHud();
+            return true;
+        }
+        return false;
+    }
+
+    public boolean canBuildGarage(int x, int y) {
+    return economy.getCapital() >= GARAGE_BUILD_COST && gameMap.canPlaceGarage(x, y);
+    }
+
+
 
     // ── Accessors ─────────────────────────────────────────────────────────────
     public GameMap        getGameMap()        { return gameMap; }
