@@ -83,6 +83,7 @@ class MapView implements ViewConstants {
                     case PLACE_STOP    -> controller.placeStop(tx, ty);
                     case REMOVE_STOP   -> controller.removeStop(tx, ty);
                     case BUILD_BRIDGE  -> handleBridgeClick(tx, ty, toolbar.getSelectedBridgeType());
+                    case BUILD_GARAGE  -> controller.buildGarage(tx, ty);
                     default            -> false;
                 };
                 if (ok) redraw();
