@@ -25,25 +25,39 @@ build:
   only:
     - branches
 
-# test:
-#   stage: test
-#   image: eclipse-temurin:21-jdk
-#   script:
-#     - chmod +x ./gradlew
-#     - ./gradlew :app:test --no-daemon
-#   artifacts:
-#     when: always
-#     reports:
-#       junit: app/build/test-results/test/*.xml
-#     paths:
-#       - app/build/reports/tests/
-#     expire_in: 1 week
-#   only:
-#     - branches
+test:
+  stage: test
+  image: eclipse-temurin:21-jdk
+  script:
+    - chmod +x ./gradlew
+    - ./gradlew :app:test :app:jacocoTestReport --no-daemon
+    - |
+      pip3 install --quiet cover2cover 2>/dev/null || true
+      python3 -m cover2cover \
+        app/build/reports/jacoco/test/jacoco.xml \
+        app/src/main/java \
+        > app/build/reports/jacoco/test/cobertura.xml 2>/dev/null || true
+  coverage: '/Lines\s*:\s*(\d+(?:\.\d+)?)%/'
+  artifacts:
+    when: always
+    reports:
+      junit:    app/build/test-results/test/*.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: app/build/reports/jacoco/test/cobertura.xml
+    paths:
+      - app/build/reports/tests/
+      - app/build/reports/jacoco/
+    expire_in: 1 week
+  only:
+    - branches
 
 deploy:
   stage: deploy
   image: eclipse-temurin:21-jdk
+  needs:
+    - job: test
+      artifacts: false
   script:
     - chmod +x ./gradlew
     - ./gradlew :app:jar --no-daemon
@@ -51,6 +65,3 @@ deploy:
     paths:
       - app/build/libs/*.jar
     expire_in: 1 week
-  # only:
-  #   - master
-  #   - main

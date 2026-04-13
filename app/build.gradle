@@ -1,24 +1,25 @@
 plugins {
-    id 'java'
     id 'application'
     id 'org.openjfx.javafxplugin' version '0.1.0'
+    id 'jacoco'
 }
 
-group = 'hu.elte.cssr'
-version = '1.0-SNAPSHOT'
+group   = 'hu.elte.cssr'
+version = '1.0'
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
-}
-
-application {
-    mainClass = 'hu.elte.cssr.Main'
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
 }
 
 javafx {
     version = '21'
-    modules = ['javafx.controls', 'javafx.fxml', 'javafx.graphics']
+    modules = ['javafx.controls', 'javafx.fxml']
+}
+
+application {
+    mainClass = 'hu.elte.cssr.Main'
 }
 
 repositories {
@@ -27,13 +28,107 @@ repositories {
 
 dependencies {
     implementation 'com.google.code.gson:gson:2.10.1'
-    testImplementation 'org.junit.jupiter:junit-jupiter-api:5.10.0'
-    testImplementation 'org.junit.jupiter:junit-jupiter-params:5.10.0'
-    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.10.0'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.0'
-    testImplementation 'org.mockito:mockito-core:5.5.0'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
+    testImplementation 'org.mockito:mockito-core:5.8.0'
+    testRuntimeOnly  'org.junit.platform:junit-platform-launcher'
 }
 
 test {
     useJUnitPlatform()
+
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        showStandardStreams = false
+        showExceptions      = true
+        showCauses          = true
+        showStackTraces     = true
+        exceptionFormat     = 'full'
+    }
+
+    finalizedBy jacocoTestReport
+}
+
+jacoco {
+    toolVersion = '0.8.11'
+}
+
+jacocoTestReport {
+    dependsOn test
+
+    reports {
+        html {
+            required       = true
+            outputLocation = layout.buildDirectory.dir('reports/jacoco/test/html')
+        }
+        xml {
+            required       = true
+            outputLocation = layout.buildDirectory.file('reports/jacoco/test/jacoco.xml')
+        }
+        csv {
+            required       = true
+            outputLocation = layout.buildDirectory.file('reports/jacoco/test/jacoco.csv')
+        }
+    }
+
+    // Exclude view classes — they require a JavaFX display to instantiate
+    afterEvaluate {
+        classDirectories.setFrom(files(classDirectories.files.collect {
+            fileTree(dir: it, exclude: ['hu/elte/cssr/view/**'])
+        }))
+    }
+}
+
+jacocoTestReport.doLast {
+    def csv = layout.buildDirectory.file('reports/jacoco/test/jacoco.csv').get().asFile
+    if (!csv.exists()) return
+
+    def lines = csv.readLines().drop(1)
+
+    def totalInstr  = 0; def covInstr  = 0
+    def totalBranch = 0; def covBranch = 0
+    def totalLine   = 0; def covLine   = 0
+    def totalMethod = 0; def covMethod = 0
+    def rows = []
+
+    lines.each { line ->
+        def c = line.split(',')
+        if (c.size() < 11) return
+        def mM = c[3].toInteger(); def mC = c[4].toInteger()
+        def bM = c[5].toInteger(); def bC = c[6].toInteger()
+        def lM = c[7].toInteger(); def lC = c[8].toInteger()
+        def iM = c[9].toInteger(); def iC = c[10].toInteger()
+        totalInstr  += iM + iC; covInstr  += iC
+        totalBranch += bM + bC; covBranch += bC
+        totalLine   += lM + lC; covLine   += lC
+        totalMethod += mM + mC; covMethod += mC
+        def tot = lM + lC
+        rows << [cls: c[2], pct: tot > 0 ? lC * 100.0 / tot : 0.0, cov: lC, tot: tot]
+    }
+
+    def pct = { cov, tot -> tot > 0 ? String.format('%.1f%%', cov * 100.0 / tot) : 'N/A' }
+    def bar = { cov, tot ->
+        if (tot == 0) return '[----------]'
+        def f = (cov * 10 / tot).toInteger()
+        '[' + ('█' * f) + ('░' * (10 - f)) + ']'
+    }
+
+    println ''
+    println '╔══════════════════════════════════════════════════════════╗'
+    println '║               JACOCO COVERAGE SUMMARY                   ║'
+    println '╠══════════════════════════════════════════════════════════╣'
+    rows.sort { -it.pct }.each { r ->
+        def name   = r.cls.length() > 26 ? r.cls[-26..-1] : r.cls.padRight(26)
+        def pctStr = String.format('%5.1f%%', r.pct)
+        println "║  ${name}  ${bar(r.cov, r.tot)} ${pctStr}  ║"
+    }
+    println '╠══════════════════════════════════════════════════════════╣'
+    println "║  Instructions  ${bar(covInstr,  totalInstr)}  ${pct(covInstr,  totalInstr).padLeft(6)}  ║"
+    println "║  Branches      ${bar(covBranch, totalBranch)} ${pct(covBranch, totalBranch).padLeft(6)}  ║"
+    println "║  Lines         ${bar(covLine,   totalLine)}  ${pct(covLine,   totalLine).padLeft(6)}  ║"
+    println "║  Methods       ${bar(covMethod, totalMethod)}  ${pct(covMethod, totalMethod).padLeft(6)}  ║"
+    println '╚══════════════════════════════════════════════════════════╝'
+    println "  HTML → build/reports/jacoco/test/html/index.html"
+    println "Lines : ${pct(covLine, totalLine)}"
+    println ''
 }
