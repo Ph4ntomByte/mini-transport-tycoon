@@ -1,6 +1,7 @@
 package hu.elte.cssr.view;
 
 import hu.elte.cssr.model.*;
+import java.util.List;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
@@ -9,13 +10,19 @@ import javafx.scene.text.TextAlignment;
 
 class MapRenderer implements ViewConstants {
 
-    private final GameMap gameMap;
-    private final VehicleManager vehicleManager;
+    private final GameMap        gameMap;
+    private VehicleRenderer      vehicleRenderer;
+    private java.util.List<Stop> pendingStops = java.util.List.of();
 
-    MapRenderer(GameMap gameMap, VehicleManager vehicleManager) {
+    MapRenderer(GameMap gameMap) {
         this.gameMap = gameMap;
-        this.vehicleManager = vehicleManager;
     }
+
+    void setVehicleManager(VehicleManager vm) {
+        vehicleRenderer = new VehicleRenderer(gameMap);
+        vehicleRenderer.setVehicleManager(vm);
+    }
+    void setPendingStops(java.util.List<Stop> s) { this.pendingStops = s != null ? s : java.util.List.of(); }
 
     void drawMap(GraphicsContext gc) {
         gc.setTextAlign(TextAlignment.CENTER);
@@ -37,79 +44,7 @@ class MapRenderer implements ViewConstants {
                 drawOverlays(gc, tile, px, py);
             }
         }
-        drawVehicles(gc);
-    }
-
-    private void drawVehicles(GraphicsContext gc) {
-        if (vehicleManager == null) return;
-
-        for (Vehicle v : vehicleManager.getVehicles()) {
-            Tile tile = v.getCurrentTile();
-            if (tile == null) continue;
-
-            double[] pos = getVehiclePixelPosition(v);
-            drawVehicleSprite(gc, v, pos[0], pos[1]);
-        }
-    }
-
-    private double[] getVehiclePixelPosition(Vehicle v) {
-        double T = BASE_TILE_SIZE;
-        Tile tile = v.getCurrentTile();
-        double px = tile.getX() * T + T * 0.5;
-        double py = tile.getY() * T + T * 0.5;
-
-        if (v.getPath() != null && v.getPathIndex() < v.getPath().size() - 1) {
-            Tile next = v.getPath().get(v.getPathIndex() + 1);
-            double progress = Math.max(0.0, Math.min(1.0, v.getMoveProgress()));
-            double nx = next.getX() * T + T * 0.5;
-            double ny = next.getY() * T + T * 0.5;
-            px += (nx - px) * progress;
-            py += (ny - py) * progress;
-        }
-
-        int offsetSeed = v.getId() % 3;
-        px += (offsetSeed - 1) * 2.0;
-        py += (1 - offsetSeed) * 1.5;
-
-        return new double[]{px, py};
-    }
-
-    private void drawVehicleSprite(GraphicsContext gc, Vehicle v, double cx, double cy) {
-        Color body = vehicleBodyColor(v);
-        Color roof = body.brighter();
-        Color shadow = Color.rgb(0, 0, 0, 0.35);
-
-        double w = (v instanceof LargeTruck || v instanceof CoachBus) ? 16 : 13;
-        double h = (v instanceof LargeTruck || v instanceof CoachBus) ? 9 : 7;
-
-        gc.setFill(shadow);
-        gc.fillOval(cx - w * 0.45, cy + h * 0.30, w * 0.9, h * 0.5);
-
-        gc.setFill(body);
-        gc.fillRoundRect(cx - w / 2.0, cy - h / 2.0, w, h, 4, 4);
-        gc.setFill(roof);
-        gc.fillRoundRect(cx - w * 0.30, cy - h * 0.30, w * 0.60, h * 0.45, 3, 3);
-
-        gc.setFill(Color.rgb(20, 24, 38));
-        gc.fillOval(cx - w * 0.30, cy + h * 0.38, 3.2, 3.2);
-        gc.fillOval(cx + w * 0.12, cy + h * 0.38, 3.2, 3.2);
-
-        gc.setStroke(Color.rgb(230, 235, 245, 0.75));
-        gc.setLineWidth(1.1);
-        switch (v.getTravelDirection()) {
-            case EAST -> gc.strokeLine(cx + w * 0.40, cy, cx + w * 0.62, cy);
-            case WEST -> gc.strokeLine(cx - w * 0.40, cy, cx - w * 0.62, cy);
-            case NORTH -> gc.strokeLine(cx, cy - h * 0.38, cx, cy - h * 0.62);
-            case SOUTH -> gc.strokeLine(cx, cy + h * 0.38, cx, cy + h * 0.62);
-            default -> { }
-        }
-        gc.setLineWidth(1);
-    }
-
-    private Color vehicleBodyColor(Vehicle v) {
-        if (v instanceof MiniBus || v instanceof CoachBus) return Color.web(C_ACCENT);
-        if (v instanceof LargeTruck) return Color.rgb(183, 138, 56);
-        return Color.rgb(152, 108, 66);
+        if (vehicleRenderer != null) vehicleRenderer.draw(gc);
     }
 
     private void drawBaseTile(GraphicsContext gc, Tile tile, int x, int y, double px, double py) {
@@ -367,6 +302,16 @@ class MapRenderer implements ViewConstants {
     }
 
     private void drawOverlays(GraphicsContext gc, Tile tile, double px, double py) {
+        for (Stop ps : pendingStops) {
+            if (ps.getTile() == tile) {
+                gc.setFill(Color.rgb(100, 200, 255, 0.35));
+                gc.fillRect(px, py, BASE_TILE_SIZE, BASE_TILE_SIZE);
+                gc.setStroke(Color.rgb(100, 200, 255, 0.9));
+                gc.setLineWidth(2);
+                gc.strokeRect(px + 1, py + 1, BASE_TILE_SIZE - 2, BASE_TILE_SIZE - 2);
+                gc.setLineWidth(1);
+            }
+        }
         if (tile.hasStop() && tile.getType() == TileType.ROAD) {
             double T = BASE_TILE_SIZE, cx = px + T / 2.0;
             gc.setFill(Color.rgb(0, 80, 200, 0.9)); gc.fillRoundRect(cx - 7, py + 3, 14, 10, 3, 3);

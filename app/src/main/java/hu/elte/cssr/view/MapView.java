@@ -1,10 +1,9 @@
 package hu.elte.cssr.view;
 
 import hu.elte.cssr.controller.GameController;
-import hu.elte.cssr.model.BridgeType;
-import hu.elte.cssr.model.GameMap;
-import hu.elte.cssr.model.TileType;
-import hu.elte.cssr.model.Tile;
+import hu.elte.cssr.model.*;
+import java.util.ArrayList;
+import java.util.List;
 import javafx.scene.Cursor;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.layout.Pane;
@@ -24,8 +23,11 @@ class MapView implements ViewConstants {
 
     private double  panX = 0, panY = 0;
     private double  dragAnchorX, dragAnchorY;
-    private boolean wasDragged    = false;
-    private boolean centredOnLoad = false;
+    private boolean wasDragged       = false;
+    private boolean centredOnLoad    = false;
+    private boolean buildingRoute    = false;
+    private final List<Stop> pendingStops = new ArrayList<>();
+    private Runnable onRouteFinished;
 
     private final Consumer<String>   statusUpdater;
     private final BiConsumer<Integer,Integer> cursorUpdater;
@@ -34,9 +36,25 @@ class MapView implements ViewConstants {
             Consumer<String> statusUpdater, BiConsumer<Integer,Integer> cursorUpdater) {
         this.gameMap       = gameMap;
         this.controller    = controller;
-        this.renderer      = new MapRenderer(gameMap, controller.getVehicleManager());
+        this.renderer      = new MapRenderer(gameMap);
         this.statusUpdater = statusUpdater;
         this.cursorUpdater = cursorUpdater;
+    }
+
+    void setVehicleManager(VehicleManager vm) { renderer.setVehicleManager(vm); }
+
+    void startRouteBuild(Runnable onFinished) {
+        buildingRoute = true;
+        pendingStops.clear();
+        onRouteFinished = onFinished;
+    }
+
+    List<Stop> getPendingStops() { return pendingStops; }
+
+    void cancelRouteBuild() {
+        buildingRoute = false;
+        pendingStops.clear();
+        onRouteFinished = null;
     }
 
     Pane build(ToolbarView toolbar) {
@@ -77,6 +95,10 @@ class MapView implements ViewConstants {
             mapViewport.setCursor(tool == ToolbarView.Tool.NONE ? Cursor.OPEN_HAND : Cursor.CROSSHAIR);
             if (!wasDragged) {
                 int tx = toTileX(e.getX()), ty = toTileY(e.getY());
+                if (buildingRoute) {
+                    handleRouteBuildClick(tx, ty);
+                    return;
+                }
                 boolean ok = switch (tool) {
                     case BUILD_ROAD    -> controller.buildRoad(tx, ty);
                     case DEMOLISH_ROAD -> controller.demolishRoad(tx, ty);
@@ -110,7 +132,9 @@ class MapView implements ViewConstants {
     }
 
     void redraw() {
-        if (mapCanvas != null) renderer.drawMap(mapCanvas.getGraphicsContext2D());
+        if (mapCanvas == null) return;
+        renderer.setPendingStops(buildingRoute ? pendingStops : java.util.List.of());
+        renderer.drawMap(mapCanvas.getGraphicsContext2D());
     }
 
     private boolean handleBridgeClick(int tx, int ty, BridgeType type) {
@@ -137,6 +161,22 @@ class MapView implements ViewConstants {
         return false;
     }
 
+    private void handleRouteBuildClick(int tx, int ty) {
+        Stop stop = gameMap.getStopAt(tx, ty);
+        if (stop == null) {
+            statusUpdater.accept("Route builder: click a stop tile (🚏). Stops added: " + pendingStops.size());
+            return;
+        }
+        if (pendingStops.contains(stop)) {
+            statusUpdater.accept("Stop already added. Keep clicking stops or finish the route.");
+            return;
+        }
+        pendingStops.add(stop);
+        statusUpdater.accept("Stop " + pendingStops.size() + " added. Keep clicking stops, or click Finish Route.");
+        redraw();
+        if (onRouteFinished != null) onRouteFinished.run();
+    }
+
     private void applyTransform() {
         mapCanvas.setTranslateX(panX);
         mapCanvas.setTranslateY(panY);
@@ -152,13 +192,17 @@ class MapView implements ViewConstants {
     }
 
     private double clampPanX(double px) {
-        double minPan = Math.min(0, mapViewport.getWidth()  - gameMap.getWidth()  * BASE_TILE_SIZE);
-        return Math.min(0, Math.max(minPan, px));
+        double canW   = gameMap.getWidth()  * BASE_TILE_SIZE;
+        double viewW  = mapViewport.getWidth();
+        if (canW <= viewW) return (viewW - canW) / 2.0;
+        return Math.max(viewW - canW, Math.min(0, px));
     }
 
     private double clampPanY(double py) {
-        double minPan = Math.min(0, mapViewport.getHeight() - gameMap.getHeight() * BASE_TILE_SIZE);
-        return Math.min(0, Math.max(minPan, py));
+        double canH   = gameMap.getHeight() * BASE_TILE_SIZE;
+        double viewH  = mapViewport.getHeight();
+        if (canH <= viewH) return (viewH - canH) / 2.0;
+        return Math.max(viewH - canH, Math.min(0, py));
     }
 
     private int toTileX(double screenX) { return (int) ((screenX - panX) / BASE_TILE_SIZE); }
