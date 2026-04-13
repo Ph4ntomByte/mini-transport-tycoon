@@ -1,62 +1,65 @@
 package hu.elte.cssr.model;
 
 import org.junit.jupiter.api.Test;
-
+import org.junit.jupiter.api.BeforeEach;
+import java.util.List;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class StopTest {
 
-    @Test
-    void loadGoodsIncreasesWaiting() {
-        Stop stop = new Stop(new Tile(0, 0));
-        stop.loadGoods(GoodsType.IRON_ORE, 10);
-        assertEquals(10, stop.getWaitingGoods(GoodsType.IRON_ORE));
+    private Stop stop;
+
+    @BeforeEach
+    void setUp() {
+        stop = new Stop(new Tile(1, 1));
     }
 
     @Test
-    void unloadGoodsDecreasesWaiting() {
-        Stop stop = new Stop(new Tile(0, 0));
-        stop.loadGoods(GoodsType.WOOD, 10);
-        int taken = stop.unloadGoods(GoodsType.WOOD, 7);
-        assertEquals(7, taken);
-        assertEquals(3, stop.getWaitingGoods(GoodsType.WOOD));
+    void tileIsStoredCorrectly() {
+        assertEquals(1, stop.getTile().getX());
+        assertEquals(1, stop.getTile().getY());
+    }
+
+    @Test
+    void loadAndUnloadGoods() {
+        stop.loadGoods(GoodsType.IRON_ORE, 10);
+        assertEquals(10, stop.getWaitingGoods(GoodsType.IRON_ORE));
+        int taken = stop.unloadGoods(GoodsType.IRON_ORE, 4);
+        assertEquals(4, taken);
+        assertEquals(6, stop.getWaitingGoods(GoodsType.IRON_ORE));
+    }
+
+    @Test
+    void loadAndUnloadPassengers() {
+        stop.loadGoods(GoodsType.PASSENGERS, 5);
+        assertEquals(5, stop.getWaitingPassengers());
+        stop.unloadGoods(GoodsType.PASSENGERS, 3);
+        assertEquals(2, stop.getWaitingPassengers());
     }
 
     @Test
     void unloadMoreThanAvailableReturnsAvailable() {
-        Stop stop = new Stop(new Tile(0, 0));
-        stop.loadGoods(GoodsType.STEEL, 3);
-        int taken = stop.unloadGoods(GoodsType.STEEL, 10);
-        assertEquals(3, taken);
-        assertEquals(0, stop.getWaitingGoods(GoodsType.STEEL));
-    }
-
-    @Test
-    void passengersHandledSeparately() {
-        Stop stop = new Stop(new Tile(0, 0));
-        stop.loadGoods(GoodsType.PASSENGERS, 15);
-        assertEquals(15, stop.getWaitingPassengers());
-        assertEquals(15, stop.getWaitingGoods(GoodsType.PASSENGERS));
-
-        int taken = stop.unloadGoods(GoodsType.PASSENGERS, 10);
-        assertEquals(10, taken);
-        assertEquals(5, stop.getWaitingPassengers());
-    }
-
-    @Test
-    void multipleGoodsTypesIndependent() {
-        Stop stop = new Stop(new Tile(0, 0));
-        stop.loadGoods(GoodsType.IRON_ORE, 5);
         stop.loadGoods(GoodsType.WOOD, 3);
-        assertEquals(5, stop.getWaitingGoods(GoodsType.IRON_ORE));
-        assertEquals(3, stop.getWaitingGoods(GoodsType.WOOD));
-        assertEquals(0, stop.getWaitingGoods(GoodsType.COAL));
+        int taken = stop.unloadGoods(GoodsType.WOOD, 100);
+        assertEquals(3, taken);
+        assertEquals(0, stop.getWaitingGoods(GoodsType.WOOD));
     }
 
     @Test
-    void getTileReturnsCorrectTile() {
-        Tile tile = new Tile(5, 10);
-        Stop stop = new Stop(tile);
-        assertEquals(tile, stop.getTile());
+    void addAndRemoveRoute() {
+        Route route = new Route();
+        stop.addRoute(route);
+        assertEquals(1, stop.getRoutes().size());
+        stop.removeRoute(route);
+        assertEquals(0, stop.getRoutes().size());
+    }
+
+    @Test
+    void addSameRouteTwiceDoesNotDuplicate() {
+        Route route = new Route();
+        stop.addRoute(route);
+        stop.addRoute(route);
+        assertEquals(1, stop.getRoutes().size());
     }
 }

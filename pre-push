@@ -1,0 +1,18 @@
+#!/bin/sh
+# Git pre-push hook — runs tests before allowing push.
+# Install: cp pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+
+echo "▶ Running tests before push..."
+
+./gradlew :app:test --no-daemon -q
+
+if [ $? -ne 0 ]; then
+    echo ""
+    echo "✗ Tests failed — push blocked."
+    echo "  Fix the failing tests and try again."
+    echo ""
+    exit 1
+fi
+
+echo "✓ All tests passed — pushing."
+exit 0
