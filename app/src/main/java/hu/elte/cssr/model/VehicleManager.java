@@ -5,8 +5,6 @@ import java.util.List;
 
 public class VehicleManager {
     private final List<Vehicle> vehicles;
-
-    // Vehicle IDs currently mid-turn — movement frozen until turn completes
     private final java.util.Set<Integer> turningVehicles = new java.util.HashSet<>();
 
     public VehicleManager() {
@@ -36,8 +34,6 @@ public class VehicleManager {
 
     public void updateAll(float deltaTime, GameMap gameMap) {
         for (Vehicle vehicle : vehicles) {
-
-            // Compute new path if we have a target but no path yet
             if (vehicle.getCurrentRoute() != null && vehicle.getPath() == null
                     && vehicle.getCurrentTargetStop() != null) {
                 List<Tile> path = gameMap.findPath(
@@ -46,15 +42,9 @@ public class VehicleManager {
                 );
                 if (path != null) vehicle.setPath(path);
             }
-
-            // Skip movement update while mid-turn (renderer controls this)
             if (!turningVehicles.contains(vehicle.getId())) {
                 vehicle.update(deltaTime, this);
             }
-
-            // At end of path AND vehicle has fully settled on its tile (moveProgress < 0.05)
-            // Only then switch to the next stop — this prevents mid-interpolation path switches
-            // which caused the visual lane-snap / backwards-glide on turns
             boolean atEndOfPath = vehicle.getPath() != null
                     && vehicle.getPathIndex() >= vehicle.getPath().size() - 1
                     && vehicle.getMoveProgress() < 0.05f;
@@ -86,28 +76,18 @@ public class VehicleManager {
         return result;
     }
 
-    /**
-     * A tile has two lanes — one per axis direction.
-     * EAST and WEST share a horizontal road but use opposite lanes.
-     * SOUTH and NORTH share a vertical road but use opposite lanes.
-     * Rules:
-     *   1. Max 2 vehicles per tile total.
-     *   2. Max 1 vehicle per lane (same direction = same lane).
-     */
     public boolean canEnterTile(Vehicle vehicle, Tile tile, Direction direction) {
         List<Vehicle> occupants = getVehiclesOnTile(tile);
-        // Remove self from count
         List<Vehicle> others = new ArrayList<>();
         for (Vehicle v : occupants) {
             if (v != vehicle) others.add(v);
         }
-
-        // Rule 1 — max 2 vehicles total
         if (others.size() >= 2) return false;
 
-        // Rule 2 — max 1 per lane (same direction means same lane)
         for (Vehicle v : others) {
-            if (v.getTravelDirection() == direction) return false;
+            if (v.getTravelDirection() == direction && vehicle.getSpeed() <= v.getSpeed()) {
+                return false;
+            }
         }
 
         return true;
