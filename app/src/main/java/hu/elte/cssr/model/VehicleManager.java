@@ -1,21 +1,25 @@
 package hu.elte.cssr.model;
 
 import java.util.ArrayList;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.LinkedList;
 import java.util.List;
-import java.util.Map;
 
 public class VehicleManager {
     private final List<Vehicle> vehicles;
-    private final Map<Tile, Deque<Integer>> intersectionQueues;
-    private GameMap currentMap;
+
+    // Vehicle IDs currently mid-turn — movement frozen until turn completes
+    private final java.util.Set<Integer> turningVehicles = new java.util.HashSet<>();
 
     public VehicleManager() {
         this.vehicles = new ArrayList<>();
-        this.intersectionQueues = new HashMap<>();
-        this.currentMap = null;
+    }
+
+    public void setTurning(int vehicleId, boolean turning) {
+        if (turning) turningVehicles.add(vehicleId);
+        else         turningVehicles.remove(vehicleId);
+    }
+
+    public boolean isTurning(int vehicleId) {
+        return turningVehicles.contains(vehicleId);
     }
 
     public void addVehicle(Vehicle vehicle) {
@@ -31,24 +35,31 @@ public class VehicleManager {
     }
 
     public void updateAll(float deltaTime, GameMap gameMap) {
-        this.currentMap = gameMap;
-        cleanupIntersectionQueues();
-
         for (Vehicle vehicle : vehicles) {
+
+            // Compute new path if we have a target but no path yet
             if (vehicle.getCurrentRoute() != null && vehicle.getPath() == null
                     && vehicle.getCurrentTargetStop() != null) {
                 List<Tile> path = gameMap.findPath(
                         vehicle.getCurrentTile(),
                         vehicle.getCurrentTargetStop().getTile()
                 );
-                if (path != null) {
-                    vehicle.setPath(path);
-                }
+                if (path != null) vehicle.setPath(path);
             }
-            vehicle.update(deltaTime, this);
 
-            if (vehicle.getCurrentRoute() != null && vehicle.getPath() != null
+            // Skip movement update while mid-turn (renderer controls this)
+            if (!turningVehicles.contains(vehicle.getId())) {
+                vehicle.update(deltaTime, this);
+            }
+
+            // At end of path AND vehicle has fully settled on its tile (moveProgress < 0.05)
+            // Only then switch to the next stop — this prevents mid-interpolation path switches
+            // which caused the visual lane-snap / backwards-glide on turns
+            boolean atEndOfPath = vehicle.getPath() != null
                     && vehicle.getPathIndex() >= vehicle.getPath().size() - 1
+                    && vehicle.getMoveProgress() < 0.05f;
+
+            if (vehicle.getCurrentRoute() != null && atEndOfPath
                     && vehicle.getCurrentTargetStop() != null) {
                 Stop nextStop = vehicle.getCurrentRoute().getNextStop(vehicle.getCurrentTargetStop());
                 if (nextStop != null && nextStop != vehicle.getCurrentTargetStop()) {
@@ -75,77 +86,30 @@ public class VehicleManager {
         return result;
     }
 
+    /**
+     * A tile has two lanes — one per axis direction.
+     * EAST and WEST share a horizontal road but use opposite lanes.
+     * SOUTH and NORTH share a vertical road but use opposite lanes.
+     * Rules:
+     *   1. Max 2 vehicles per tile total.
+     *   2. Max 1 vehicle per lane (same direction = same lane).
+     */
     public boolean canEnterTile(Vehicle vehicle, Tile tile, Direction direction) {
         List<Vehicle> occupants = getVehiclesOnTile(tile);
-
+        // Remove self from count
+        List<Vehicle> others = new ArrayList<>();
         for (Vehicle v : occupants) {
-            if (v == vehicle) continue;
-
-            if (v.getTravelDirection() == direction) {
-                return false;
-            }
+            if (v != vehicle) others.add(v);
         }
 
-        if (!isIntersectionTile(tile)) {
-            return true;
-        }
+        // Rule 1 — max 2 vehicles total
+        if (others.size() >= 2) return false;
 
-        for (Vehicle v : occupants) {
-            if (v != vehicle) {
-                return false;
-            }
-        }
-
-        Deque<Integer> queue = intersectionQueues.computeIfAbsent(tile, t -> new LinkedList<>());
-        int id = vehicle.getId();
-        if (!queue.contains(id)) {
-            queue.addLast(id);
-        }
-
-        while (!queue.isEmpty() && !isVehicleIdActive(queue.peekFirst())) {
-            queue.removeFirst();
-        }
-
-        if (queue.isEmpty() || queue.peekFirst() != id) {
-            return false;
-        }
-
-        queue.removeFirst();
-        if (queue.isEmpty()) {
-            intersectionQueues.remove(tile);
+        // Rule 2 — max 1 per lane (same direction means same lane)
+        for (Vehicle v : others) {
+            if (v.getTravelDirection() == direction) return false;
         }
 
         return true;
-    }
-
-    private boolean isIntersectionTile(Tile tile) {
-        if (currentMap == null || tile == null) {
-            return false;
-        }
-        Road road = currentMap.getRoad(tile);
-        return road != null && road.isIntersection();
-    }
-
-    private boolean isVehicleIdActive(int id) {
-        for (Vehicle v : vehicles) {
-            if (v.getId() == id) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private void cleanupIntersectionQueues() {
-        List<Tile> emptyTiles = new ArrayList<>();
-        for (Map.Entry<Tile, Deque<Integer>> entry : intersectionQueues.entrySet()) {
-            Deque<Integer> queue = entry.getValue();
-            queue.removeIf(id -> !isVehicleIdActive(id));
-            if (queue.isEmpty()) {
-                emptyTiles.add(entry.getKey());
-            }
-        }
-        for (Tile tile : emptyTiles) {
-            intersectionQueues.remove(tile);
-        }
     }
 }

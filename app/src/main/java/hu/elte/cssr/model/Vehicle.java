@@ -43,7 +43,10 @@ public abstract class Vehicle {
 
             Direction dir = directionTo(currentTile, nextTile);
             if (dir != null && !manager.canEnterTile(this, nextTile, dir)) {
-                moveProgress = 0;
+                // Clamp just below the tile boundary — vehicle waits here,
+                // matching whatever speed the vehicle ahead allows.
+                // Do NOT reset to 0 (that causes the bounce oscillation).
+                moveProgress = 0.95f;
                 return;
             }
 
@@ -57,6 +60,10 @@ public abstract class Vehicle {
                 break;
             }
         }
+
+        // Never exceed 1.0 — keeps the vehicle within the current tile
+        // so the renderer always has a well-defined from/to pair
+        if (moveProgress > 1.0f) moveProgress = 1.0f;
     }
 
     private void handleStopArrival() {
