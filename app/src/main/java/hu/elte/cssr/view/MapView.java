@@ -17,6 +17,7 @@ class MapView implements ViewConstants {
     private final GameMap        gameMap;
     private final GameController controller;
     private final MapRenderer    renderer;
+    private java.util.List<Tile> selectedTiles = new java.util.ArrayList<>();
 
     private Canvas mapCanvas;
     private Pane   mapViewport;
@@ -136,6 +137,20 @@ class MapView implements ViewConstants {
         if (mapCanvas == null) return;
         renderer.setPendingStops(buildingRoute ? pendingStops : java.util.List.of());
         renderer.drawMap(mapCanvas.getGraphicsContext2D());
+        if (mapCanvas != null) {
+            renderer.drawMap(mapCanvas.getGraphicsContext2D());
+            if (!selectedTiles.isEmpty()) {
+                javafx.scene.canvas.GraphicsContext gc = mapCanvas.getGraphicsContext2D();
+                gc.setStroke(javafx.scene.paint.Color.YELLOW);
+                gc.setLineWidth(3);
+                for (Tile tile : selectedTiles) {
+                    double px = tile.getX() * BASE_TILE_SIZE;
+                    double py = tile.getY() * BASE_TILE_SIZE;
+                    gc.strokeRect(px, py, BASE_TILE_SIZE, BASE_TILE_SIZE);
+                }
+                gc.setLineWidth(1);
+            }
+        }
     }
 
     private boolean handleBridgeClick(int tx, int ty, BridgeType type) {
@@ -190,6 +205,29 @@ class MapView implements ViewConstants {
         panX = clampPanX((viewW - canW) / 2.0);
         panY = clampPanY((viewH - canH) / 2.0);
         applyTransform();
+    }
+
+    public void centerOnTile(Tile tile) {
+        if (tile != null) {
+            centerOnTiles(java.util.Collections.singletonList(tile));
+        }
+    }
+
+    public void centerOnTiles(java.util.List<Tile> tiles) {
+        if (tiles == null || tiles.isEmpty()) return;
+        this.selectedTiles.clear();
+        this.selectedTiles.addAll(tiles);
+
+        double avgX = tiles.stream().mapToDouble(Tile::getX).average().orElse(0) * BASE_TILE_SIZE + BASE_TILE_SIZE / 2.0;
+        double avgY = tiles.stream().mapToDouble(Tile::getY).average().orElse(0) * BASE_TILE_SIZE + BASE_TILE_SIZE / 2.0;
+
+        double viewW = mapViewport.getWidth();
+        double viewH = mapViewport.getHeight();
+
+        panX = clampPanX(viewW / 2.0 - avgX);
+        panY = clampPanY(viewH / 2.0 - avgY);
+        applyTransform();
+        redraw();
     }
 
     private double clampPanX(double px) {

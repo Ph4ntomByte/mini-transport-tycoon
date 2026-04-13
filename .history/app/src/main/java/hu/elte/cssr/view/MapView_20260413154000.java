@@ -1,0 +1,166 @@
+package hu.elte.cssr.view;
+
+import hu.elte.cssr.controller.GameController;
+import hu.elte.cssr.model.*;
+import javafx.scene.Cursor;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.layout.Pane;
+import javafx.scene.shape.Rectangle;
+
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+
+class MapView implements ViewConstants {
+
+    private final GameMap        gameMap;
+    private final GameController controller;
+    private final MapRenderer    renderer;
+
+    private Canvas mapCanvas;
+    private Pane   mapViewport;
+
+    private double  panX = 0, panY = 0;
+    private double  dragAnchorX, dragAnchorY;
+    private boolean wasDragged    = false;
+    private boolean centredOnLoad = false;
+
+    private final Consumer<String>   statusUpdater;
+    private final BiConsumer<Integer,Integer> cursorUpdater;
+    private Consumer<City> citySelectionCallback;
+    private Consumer<IndustrialFacility> facilitySelectionCallback;
+    private Runnable clearSelectionCallback;
+
+    MapView(GameMap gameMap, GameController controller,
+            Consumer<String> statusUpdater, BiConsumer<Integer,Integer> cursorUpdater) {
+        this.gameMap       = gameMap;
+        this.controller    = controller;
+        this.renderer      = new MapRenderer(gameMap);
+        this.statusUpdater = statusUpdater;
+        this.cursorUpdater = cursorUpdater;
+    }
+
+    Pane build(ToolbarView toolbar) {
+        int canvasW = gameMap.getWidth()  * BASE_TILE_SIZE;
+        int canvasH = gameMap.getHeight() * BASE_TILE_SIZE;
+
+        mapCanvas = new Canvas(canvasW, canvasH);
+        renderer.drawMap(mapCanvas.getGraphicsContext2D());
+
+        mapViewport = new Pane(mapCanvas);
+        mapViewport.setStyle("-fx-background-color: " + C_MAP_BG + ";");
+        mapViewport.setCursor(Cursor.OPEN_HAND);
+
+        Rectangle clip = new Rectangle();
+        clip.widthProperty().bind(mapViewport.widthProperty());
+        clip.heightProperty().bind(mapViewport.heightProperty());
+        mapViewport.setClip(clip);
+
+        mapViewport.setOnMousePressed(e -> {
+            dragAnchorX = e.getX() - panX;
+            dragAnchorY = e.getY() - panY;
+            wasDragged  = false;
+            mapViewport.setCursor(Cursor.CLOSED_HAND);
+        });
+
+        mapViewport.setOnMouseDragged(e -> {
+            double newPX = e.getX() - dragAnchorX;
+            double newPY = e.getY() - dragAnchorY;
+            if (Math.abs(newPX - panX) + Math.abs(newPY - panY) > 3) wasDragged = true;
+            panX = clampPanX(newPX);
+            panY = clampPanY(newPY);
+            applyTransform();
+            cursorUpdater.accept(toTileX(e.getX()), toTileY(e.getY()));
+        });
+
+        mapViewport.setOnMouseReleased(e -> {
+            ToolbarView.Tool tool = toolbar.getSelectedTool();
+            mapViewport.setCursor(tool == ToolbarView.Tool.NONE ? Cursor.OPEN_HAND : Cursor.CROSSHAIR);
+            if (!wasDragged) {
+                int tx = toTileX(e.getX()), ty = toTileY(e.getY());
+                boolean ok = switch (tool) {
+                    case BUILD_ROAD    -> controller.buildRoad(tx, ty);
+                    case DEMOLISH_ROAD -> controller.demolishRoad(tx, ty);
+                    case PLACE_STOP    -> controller.placeStop(tx, ty);
+                    case REMOVE_STOP   -> controller.removeStop(tx, ty);
+                    case BUILD_BRIDGE  -> handleBridgeClick(tx, ty, toolbar.getSelectedBridgeType());
+                    default            -> false;
+                };
+                if (ok) redraw();
+            }
+        });
+
+        mapViewport.setOnMouseMoved(e -> cursorUpdater.accept(toTileX(e.getX()), toTileY(e.getY())));
+
+        mapViewport.setOnScroll(e -> {
+            panX = clampPanX(panX + e.getDeltaX());
+            panY = clampPanY(panY + e.getDeltaY());
+            applyTransform();
+        });
+
+        mapViewport.widthProperty().addListener((obs, o, n) -> {
+            if (!centredOnLoad && n.doubleValue() > 0) { centreView(); centredOnLoad = true; }
+            else { panX = clampPanX(panX); applyTransform(); }
+        });
+        mapViewport.heightProperty().addListener((obs, o, n) -> {
+            if (!centredOnLoad) { centreView(); centredOnLoad = true; }
+            else { panY = clampPanY(panY); applyTransform(); }
+        });
+
+        return mapViewport;
+    }
+
+    void redraw() {
+        if (mapCanvas != null) renderer.drawMap(mapCanvas.getGraphicsContext2D());
+    }
+
+    private boolean handleBridgeClick(int tx, int ty, BridgeType type) {
+        Tile t = gameMap.getTile(tx, ty);
+        if (t == null) return false;
+
+        if (t.getType() == TileType.WATER) {
+            for (hu.elte.cssr.model.Direction dir : hu.elte.cssr.model.Direction.values()) {
+                int rx = tx + dir.dx, ry = ty + dir.dy;
+                if (gameMap.inBounds(rx, ry) && gameMap.getTile(rx, ry).getType() == TileType.ROAD) {
+                    if (controller.buildBridge(tx, ty, type)) {
+                        statusUpdater.accept(type.displayName + " placed.");
+                        return true;
+                    }
+                }
+            }
+        }
+
+        if (controller.buildBridge(tx, ty, type)) {
+            statusUpdater.accept(type.displayName + " placed.");
+            return true;
+        }
+        statusUpdater.accept("Cannot place bridge here — click a water tile.");
+        return false;
+    }
+
+    private void applyTransform() {
+        mapCanvas.setTranslateX(panX);
+        mapCanvas.setTranslateY(panY);
+    }
+
+    private void centreView() {
+        double viewW = mapViewport.getWidth(),  viewH = mapViewport.getHeight();
+        double canW  = gameMap.getWidth()  * BASE_TILE_SIZE;
+        double canH  = gameMap.getHeight() * BASE_TILE_SIZE;
+        panX = clampPanX((viewW - canW) / 2.0);
+        panY = clampPanY((viewH - canH) / 2.0);
+        applyTransform();
+    }
+
+    private double clampPanX(double px) {
+        double minPan = Math.min(0, mapViewport.getWidth()  - gameMap.getWidth()  * BASE_TILE_SIZE);
+        return Math.min(0, Math.max(minPan, px));
+    }
+
+    private double clampPanY(double py) {
+        double minPan = Math.min(0, mapViewport.getHeight() - gameMap.getHeight() * BASE_TILE_SIZE);
+        return Math.min(0, Math.max(minPan, py));
+    }
+
+    private int toTileX(double screenX) { return (int) ((screenX - panX) / BASE_TILE_SIZE); }
+    private int toTileY(double screenY) { return (int) ((screenY - panY) / BASE_TILE_SIZE); }
+}

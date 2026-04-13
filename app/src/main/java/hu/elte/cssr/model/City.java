@@ -40,6 +40,9 @@ public class City {
 
     private void initializeDemand() {
         for (GoodsType type : GoodsType.values()) {
+            if (type == GoodsType.IRON_ORE || type == GoodsType.WOOD || type == GoodsType.COAL) {
+                continue; // Cities only demand finished products and passengers
+            }
             demand.put(type, 10 + random.nextInt(20));
         }
     }
@@ -54,6 +57,9 @@ public class City {
 
     public void updateDemand() {
         for (GoodsType type : GoodsType.values()) {
+            if (type == GoodsType.IRON_ORE || type == GoodsType.WOOD || type == GoodsType.COAL) {
+                continue;
+            }
             int current = demand.getOrDefault(type, 0);
             int change = random.nextInt(DEMAND_CHANGE_AMOUNT * 2 + 1) - DEMAND_CHANGE_AMOUNT;
             int newDemand = Math.max(MIN_DEMAND, Math.min(MAX_DEMAND, current + change));

@@ -38,12 +38,13 @@ public class GameView implements ViewConstants {
     public Scene createScene() {
         topBar     = new TopBarView(controller, stage);
         toolbar    = new ToolbarView();
-        rightPanel = new RightPanelView(gameMap, controller);
+        rightPanel = new RightPanelView(gameMap, controller, tiles -> {
+            if (mapView != null) mapView.centerOnTiles(tiles);
+        }); // need to add a third argument for lambda functions
         mapView    = new MapView(gameMap, controller,
             msg -> statusLabel.setText(msg),
             (tx, ty) -> statusLabel.setText(toolbar.getStatusPrefix() + "   |   Cursor: (" + tx + ", " + ty + ")")
         );
-        mapView.setVehicleManager(controller.getVehicleManager());
         toolbar.setOnToolChanged(() ->
             statusLabel.setText(toolbar.getStatusPrefix() + "   |   Cursor: (0, 0)")
         );
@@ -77,6 +78,7 @@ public class GameView implements ViewConstants {
 
     public void updateTopBar(String capitalText, String speedText, String timeText) {
         topBar.update(capitalText, speedText, timeText);
+        rightPanel.refresh();
     }
 
     public void refreshRightPanel() {

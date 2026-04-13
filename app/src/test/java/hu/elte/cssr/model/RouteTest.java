@@ -59,7 +59,7 @@ class RouteTest {
     @Test
     void assignVehicleSetsRouteOnVehicle() {
         Route route = new Route();
-        SmallTruck truck = new SmallTruck();
+        SmallTruck truck = new SmallTruck(GoodsType.IRON_ORE);
         route.assignVehicle(truck);
         assertEquals(truck, route.getAssignedVehicle());
         assertEquals(route, truck.getCurrentRoute());

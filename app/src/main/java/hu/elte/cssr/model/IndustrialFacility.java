@@ -1,7 +1,9 @@
 package hu.elte.cssr.model;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 public class IndustrialFacility {
     private static int nextId = 1;
@@ -12,6 +14,7 @@ public class IndustrialFacility {
     private final GoodsType produces;
     private final List<GoodsType> consumes;
     private int stock;
+    private final Map<GoodsType, Integer> inputStock;
     private final int maxStock;
     private final int productionRate;
     private final int consumptionRate;
@@ -25,6 +28,10 @@ public class IndustrialFacility {
         this.produces = produces;
         this.consumes = consumes != null ? new ArrayList<>(consumes) : new ArrayList<>();
         this.stock = 0;
+        this.inputStock = new EnumMap<>(GoodsType.class);
+        for (GoodsType c : this.consumes) {
+            this.inputStock.put(c, 0);
+        }
         this.maxStock = maxStock;
         this.productionRate = productionRate;
         this.consumptionRate = consumptionRate;
@@ -34,29 +41,44 @@ public class IndustrialFacility {
 
     public void update(float deltaTime) {
         productionTimer += deltaTime;
-        consumptionTimer += deltaTime;
-
+        
         if (productionTimer >= 1.0f) {
             produce();
             productionTimer = 0;
         }
-
-        if (consumptionTimer >= 1.0f) {
-            for (GoodsType type : consumes) {
-                consume(type, consumptionRate);
-            }
-            consumptionTimer = 0;
-        }
     }
 
     public void produce() {
-        if (stock < maxStock) {
+        if (stock >= maxStock) return;
+        
+        boolean canProduce = true;
+        for (GoodsType type : consumes) {
+            if (inputStock.getOrDefault(type, 0) < consumptionRate) {
+                canProduce = false;
+                break;
+            }
+        }
+        
+        if (canProduce) {
+            for (GoodsType type : consumes) {
+                inputStock.put(type, inputStock.get(type) - consumptionRate);
+            }
             stock = Math.min(stock + productionRate, maxStock);
         }
     }
 
     public boolean consume(GoodsType type, int amount) {
-        return consumes.contains(type);
+        if (!consumes.contains(type)) return false;
+        int current = inputStock.getOrDefault(type, 0);
+        if (current + amount <= maxStock) {
+            inputStock.put(type, current + amount);
+            return true;
+        }
+        return false;
+    }
+
+    public int getInputStock(GoodsType type) {
+        return inputStock.getOrDefault(type, 0);
     }
 
     public int getStock() {
