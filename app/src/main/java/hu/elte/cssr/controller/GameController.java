@@ -130,13 +130,15 @@ public class GameController {
         int cost = ROAD_BUILD_COST;
         if (t != null && t.getType() == hu.elte.cssr.model.TileType.FOREST) cost += ROAD_FOREST_EXTRA_COST;
         if (economy.getCapital() < cost) return false;
-        if (gameMap.buildRoad(x, y)) { economy.deductCost(cost); refreshGameHud(); return true; }
+        if (gameMap.buildRoad(x, y)) { economy.deductCost(cost); refreshGameHud();
+            if (currentGameView != null) currentGameView.showToast("-$" + String.format("%,d", cost), false); return true; }
         return false;
     }
 
     public boolean demolishRoad(int x, int y) {
         if (!gameMap.canDemolishRoad(x, y)) return false;
-        if (gameMap.demolishRoad(x, y)) { economy.addIncome(ROAD_DEMOLISH_REFUND); refreshGameHud(); return true; }
+        if (gameMap.demolishRoad(x, y)) { economy.addIncome(ROAD_DEMOLISH_REFUND); refreshGameHud();
+            if (currentGameView != null) currentGameView.showToast("+$" + String.format("%,d", ROAD_DEMOLISH_REFUND), true); return true; }
         return false;
     }
 
@@ -144,7 +146,8 @@ public class GameController {
     public boolean placeStop(int x, int y) {
         if (!gameMap.canPlaceStop(x, y)) return false;
         if (economy.getCapital() < STOP_BUILD_COST) return false;
-        if (gameMap.placeStop(x, y)) { economy.deductCost(STOP_BUILD_COST); refreshGameHud(); return true; }
+        if (gameMap.placeStop(x, y)) { economy.deductCost(STOP_BUILD_COST); refreshGameHud();
+            if (currentGameView != null) currentGameView.showToast("-$" + String.format("%,d", STOP_BUILD_COST), false); return true; }
         return false;
     }
 
@@ -152,6 +155,7 @@ public class GameController {
         if (!gameMap.removeStop(x, y)) return false;
         economy.addIncome(STOP_DEMOLISH_REFUND);
         refreshGameHud();
+        if (currentGameView != null) currentGameView.showToast("+$" + String.format("%,d", STOP_DEMOLISH_REFUND), true);
         return true;
     }
 
@@ -161,6 +165,7 @@ public class GameController {
         if (gameMap.buildBridge(x, y, type)) {
             economy.deductCost(type.cost);
             refreshGameHud();
+            if (currentGameView != null) currentGameView.showToast("-$" + String.format("%,d", type.cost) + " " + type.displayName, false);
             return true;
         }
         return false;
