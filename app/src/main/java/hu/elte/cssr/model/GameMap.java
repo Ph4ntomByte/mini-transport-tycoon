@@ -19,6 +19,8 @@ public class GameMap {
     private final List<Route> routes;
     private final List<City> cities;
     private final List<IndustrialFacility> facilities;
+    private final List<Garage> garages;
+    private final Map<Tile, Garage> garageMap;
 
     public GameMap(int width, int height) {
         this.width = width;
@@ -30,9 +32,14 @@ public class GameMap {
         this.routes = new ArrayList<>();
         this.cities = new ArrayList<>();
         this.facilities = new ArrayList<>();
-        for (int x = 0; x < width; x++)
-            for (int y = 0; y < height; y++)
+        this.garages = new ArrayList<>();
+        this.garageMap = new HashMap<>();
+
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < height; y++) {
                 tiles[x][y] = new Tile(x, y);
+            }
+        }
         placeCitiesAndFacilities();
     }
 
@@ -56,7 +63,8 @@ public class GameMap {
         cities.add(city);
     }
 
-    private void placeFacility(int startX, int startY, int w, int h, String name, GoodsType produces, List<GoodsType> consumes, int maxStock, int productionRate, int consumptionRate) {
+    private void placeFacility(int startX, int startY, int w, int h, String name, GoodsType produces,
+                               List<GoodsType> consumes, int maxStock, int productionRate, int consumptionRate) {
         IndustrialFacility facility = new IndustrialFacility(name, produces, consumes, maxStock, productionRate, consumptionRate);
         for (int x = startX; x < startX + w && x < width; x++) {
             for (int y = startY; y < startY + h && y < height; y++) {
@@ -67,9 +75,55 @@ public class GameMap {
         facilities.add(facility);
     }
 
+    private boolean hasAdjacentRoad(int x, int y) {
+        for (Direction dir : Direction.values()) {
+            int nx = x + dir.dx;
+            int ny = y + dir.dy;
+            if (!inBounds(nx, ny)) continue;
+
+            TileType neighborType = tiles[nx][ny].getType();
+            if (neighborType == TileType.ROAD || neighborType == TileType.BRIDGE || neighborType == TileType.STOP) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public Tile getTile(int x, int y) {
         if (!inBounds(x, y)) return null;
         return tiles[x][y];
+    }
+
+    public boolean canPlaceGarage(int x, int y) {
+        if (!inBounds(x, y)) return false;
+
+        Tile tile = tiles[x][y];
+        if (tile.getType() != TileType.EMPTY && tile.getType() != TileType.FOREST) {
+            return false;
+        }
+        return hasAdjacentRoad(x, y);
+    }
+
+    public boolean placeGarage(int x, int y) {
+        if (!canPlaceGarage(x, y)) return false;
+
+        Tile tile = tiles[x][y];
+        tile.setType(TileType.GARAGE);
+
+        Garage garage = new Garage(tile);
+        garages.add(garage);
+        garageMap.put(tile, garage);
+
+        return true;
+    }
+
+    public List<Garage> getGarages() {
+        return garages;
+    }
+
+    public Garage getGarageAt(int x, int y) {
+        if (!inBounds(x, y)) return null;
+        return garageMap.get(tiles[x][y]);
     }
 
     public boolean canBuildRoad(int x, int y) {
@@ -99,11 +153,9 @@ public class GameMap {
         return true;
     }
 
-    // Road demolition
     public boolean canDemolishRoad(int x, int y) {
         if (!inBounds(x, y)) return false;
         Tile tile = tiles[x][y];
-        // Can only demolish roads that don't have stops on them
         return tile.getType() == TileType.ROAD && !tile.hasStop();
     }
 
@@ -113,7 +165,6 @@ public class GameMap {
         return true;
     }
 
-    // Stop placement and removal
     public boolean canPlaceStop(int x, int y) {
         if (!inBounds(x, y)) return false;
         Tile tile = tiles[x][y];
@@ -138,7 +189,9 @@ public class GameMap {
             Stop stop = stopMap.remove(tile);
             if (stop != null) {
                 stops.remove(stop);
-                for (Route r : routes) r.removeStop(stop);
+                for (Route r : routes) {
+                    r.removeStop(stop);
+                }
             }
             return true;
         }
@@ -157,7 +210,6 @@ public class GameMap {
         routes.remove(route);
     }
 
-    // Helper method to check if a tile is adjacent to a city or facility
     private boolean isAdjacentToCityOrFacility(int x, int y) {
         int[][] directions = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
         for (int[] dir : directions) {
@@ -244,11 +296,13 @@ public class GameMap {
 
     public List<Tile> findPath(Tile from, Tile to) {
         if (from == null || to == null) return null;
-        if (from == to) return List.of(from);
+        if (from == to) return Collections.singletonList(from);
+
         Queue<Tile> queue = new LinkedList<>();
         Map<Tile, Tile> cameFrom = new HashMap<>();
         queue.add(from);
         cameFrom.put(from, null);
+
         while (!queue.isEmpty()) {
             Tile current = queue.poll();
             if (current == to) {
@@ -256,6 +310,7 @@ public class GameMap {
             }
             Road road = roads.get(current);
             if (road == null) continue;
+
             for (Direction dir : Direction.values()) {
                 Road neighbor = road.getConnection(dir);
                 if (neighbor != null && !cameFrom.containsKey(neighbor.getTile())) {
@@ -288,13 +343,16 @@ public class GameMap {
         Tile tile = tiles[x][y];
         tile.setType(TileType.BRIDGE);
         tile.setBridgeType(type);
+
         Road road = new Road(tile);
-        road.setSpeedLimit((int)(type.speedLimit * 10));
+        road.setSpeedLimit((int) (type.speedLimit * 10));
         roads.put(tile, road);
+
         for (Direction d : Direction.values()) {
             int nx = x + d.dx;
             int ny = y + d.dy;
             if (!inBounds(nx, ny)) continue;
+
             Road neighbor = roads.get(tiles[nx][ny]);
             if (neighbor != null) {
                 road.connect(d, neighbor);
@@ -304,8 +362,19 @@ public class GameMap {
         return true;
     }
 
-    public int getWidth() { return width; }
-    public int getHeight() { return height; }
-    public List<City> getCities() { return cities; }
-    public List<IndustrialFacility> getFacilities() { return facilities; }
+    public int getWidth() {
+        return width;
+    }
+
+    public int getHeight() {
+        return height;
+    }
+
+    public List<City> getCities() {
+        return cities;
+    }
+
+    public List<IndustrialFacility> getFacilities() {
+        return facilities;
+    }
 }
