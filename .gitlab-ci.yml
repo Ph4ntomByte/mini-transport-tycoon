@@ -37,7 +37,7 @@ test:
         app/build/reports/jacoco/test/jacoco.xml \
         app/src/main/java \
         > app/build/reports/jacoco/test/cobertura.xml 2>/dev/null || true
-  coverage: '/Lines\s*:\s*(\d+(?:\.\d+)?)%/'
+  coverage: '/Methods\s*:\s*(\d+(?:\.\d+)?)%/'
   artifacts:
     when: always
     reports:
