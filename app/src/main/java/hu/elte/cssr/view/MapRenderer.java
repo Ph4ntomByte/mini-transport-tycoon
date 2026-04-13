@@ -1,6 +1,7 @@
 package hu.elte.cssr.view;
 
 import hu.elte.cssr.model.*;
+import java.util.List;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
@@ -9,11 +10,19 @@ import javafx.scene.text.TextAlignment;
 
 class MapRenderer implements ViewConstants {
 
-    private final GameMap gameMap;
+    private final GameMap        gameMap;
+    private VehicleRenderer      vehicleRenderer;
+    private java.util.List<Stop> pendingStops = java.util.List.of();
 
     MapRenderer(GameMap gameMap) {
         this.gameMap = gameMap;
     }
+
+    void setVehicleManager(VehicleManager vm) {
+        vehicleRenderer = new VehicleRenderer(gameMap);
+        vehicleRenderer.setVehicleManager(vm);
+    }
+    void setPendingStops(java.util.List<Stop> s) { this.pendingStops = s != null ? s : java.util.List.of(); }
 
     void drawMap(GraphicsContext gc) {
         gc.setTextAlign(TextAlignment.CENTER);
@@ -35,6 +44,7 @@ class MapRenderer implements ViewConstants {
                 drawOverlays(gc, tile, px, py);
             }
         }
+        if (vehicleRenderer != null) vehicleRenderer.draw(gc);
     }
 
     private void drawBaseTile(GraphicsContext gc, Tile tile, int x, int y, double px, double py) {
@@ -292,10 +302,20 @@ class MapRenderer implements ViewConstants {
     }
 
     private void drawOverlays(GraphicsContext gc, Tile tile, double px, double py) {
+        for (Stop ps : pendingStops) {
+            if (ps.getTile() == tile) {
+                gc.setFill(Color.rgb(100, 200, 255, 0.35));
+                gc.fillRect(px, py, BASE_TILE_SIZE, BASE_TILE_SIZE);
+                gc.setStroke(Color.rgb(100, 200, 255, 0.9));
+                gc.setLineWidth(2);
+                gc.strokeRect(px + 1, py + 1, BASE_TILE_SIZE - 2, BASE_TILE_SIZE - 2);
+                gc.setLineWidth(1);
+            }
+        }
         if (tile.hasStop() && tile.getType() == TileType.ROAD) {
             double T = BASE_TILE_SIZE, cx = px + T / 2.0;
             gc.setFill(Color.rgb(0, 80, 200, 0.9)); gc.fillRoundRect(cx - 7, py + 3, 14, 10, 3, 3);
-            gc.setFill(Color.WHITE); gc.setFont(Font.font("SansSerif", FontWeight.BOLD, 7)); gc.fillText("BUS", cx, py + 11);
+            gc.setFill(Color.WHITE); gc.setFont(Font.font("SansSerif", FontWeight.BOLD, 7)); gc.fillText("STOP", cx, py + 11);
             gc.setFill(Color.rgb(80, 80, 85)); gc.fillRect(cx - 1, py + 13, 2, T - 16);
         }
         gc.setLineWidth(1); gc.setLineDashes(0);

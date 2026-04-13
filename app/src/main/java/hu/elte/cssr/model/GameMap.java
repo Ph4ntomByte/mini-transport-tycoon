@@ -206,8 +206,22 @@ public class GameMap {
         return stop;
     }
 
+    /**
+     * Creates a circular route from the given stops.
+     * Validates that a road path exists between every consecutive stop pair
+     * (including the wrap-around from last back to first).
+     * Returns null if any segment is unreachable.
+     */
     public Route createRoute(List<Stop> routeStops) {
         if (routeStops == null || routeStops.size() < 2) return null;
+
+        // Validate every consecutive pair including wrap-around (circular route)
+        for (int i = 0; i < routeStops.size(); i++) {
+            Tile from = routeStops.get(i).getTile();
+            Tile to   = routeStops.get((i + 1) % routeStops.size()).getTile();
+            if (findPath(from, to) == null) return null;
+        }
+
         Route route = new Route();
         for (Stop stop : routeStops) {
             route.addStop(stop);
