@@ -44,6 +44,15 @@ public class GameView implements ViewConstants {
             (tx, ty) -> statusLabel.setText(toolbar.getStatusPrefix() + "   |   Cursor: (" + tx + ", " + ty + ")")
         );
         mapView.setVehicleManager(controller.getVehicleManager());
+        mapView.setTrafficLightConfigOpener(tl -> {
+            TrafficLightConfigDialog dlg = new TrafficLightConfigDialog(tl);
+            dlg.setOnRemove(() -> {
+                controller.removeTrafficLight(tl.getTile().getX(), tl.getTile().getY());
+                mapView.redraw();
+            });
+            javafx.scene.layout.StackPane overlay = dlg.build(() -> hideOverlay(dlg.getOverlay()));
+            showOverlay(overlay);
+        });
         toolbar.setOnToolChanged(() ->
             statusLabel.setText(toolbar.getStatusPrefix() + "   |   Cursor: (0, 0)")
         );

@@ -16,7 +16,9 @@ class ToolbarView implements ViewConstants {
         PLACE_STOP("Place Stop", "$10,000"),
         REMOVE_STOP("Remove Stop", "+$5,000"),
         BUILD_BRIDGE("Build Bridge", "varies"),
-        BUILD_GARAGE("Build Garage", "$25,000");
+        BUILD_GARAGE("Build Garage", "$25,000"),
+        PLACE_TRAFFIC_LIGHT("Traffic Light", "$8,000"),
+        REMOVE_TRAFFIC_LIGHT("Remove Light", "+$4,000");
 
         final String label, cost;
         Tool(String label, String cost) { this.label = label; this.cost = cost; }
@@ -25,7 +27,7 @@ class ToolbarView implements ViewConstants {
     private Tool       selectedTool       = Tool.NONE;
     private BridgeType selectedBridgeType = BridgeType.WOODEN;
 
-    private Button buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn, bridgeBtn, garageBtn;
+    private Button buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn, bridgeBtn, garageBtn, trafficLightBtn, removeTrafficLightBtn;
     private VBox   bridgePanel;
 
     private Runnable onToolChanged;
@@ -48,8 +50,10 @@ class ToolbarView implements ViewConstants {
         removeStopBtn   = toolButton("✕ Remove Stop",    "+$5,000",  Tool.REMOVE_STOP);
         bridgeBtn       = toolButton("🌉 Build Bridge",   "varies",   Tool.BUILD_BRIDGE);
         garageBtn       = toolButton("🏠 Build Garage",  "$25,000",  Tool.BUILD_GARAGE);
+        trafficLightBtn = toolButton("🚦 Traffic Light", "$8,000",   Tool.PLACE_TRAFFIC_LIGHT);
+        removeTrafficLightBtn = toolButton("✕ Remove Light", "+$4,000", Tool.REMOVE_TRAFFIC_LIGHT);
 
-        for (Button b : new Button[]{buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn, bridgeBtn, garageBtn}) {
+        for (Button b : new Button[]{buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn, bridgeBtn, garageBtn, trafficLightBtn, removeTrafficLightBtn}) {
             b.setMaxWidth(Double.MAX_VALUE);
         }
 
@@ -67,7 +71,9 @@ class ToolbarView implements ViewConstants {
             costLine("Wooden Bridge", "$2,000/tile"),
             costLine("Stone Bridge",  "$6,000/tile"),
             costLine("Steel Bridge",  "$15,000/tile"),
-            costLine("Build Garage",  "$25,000")
+            costLine("Build Garage",  "$25,000"),
+            costLine("Traffic Light", "$8,000"),
+            costLine("Remove Light",  "+$4,000")
         );
 
         Region spacer = new Region();
@@ -77,6 +83,7 @@ class ToolbarView implements ViewConstants {
             header, styledSeparator(),
             buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn,
             bridgeBtn, bridgePanel, garageBtn,
+            trafficLightBtn, removeTrafficLightBtn,
             spacer, costHeader, costs
         );
         panel.setPadding(new Insets(12, 10, 12, 10));
@@ -97,6 +104,8 @@ class ToolbarView implements ViewConstants {
         removeStopBtn.setStyle(toolBtnStyle(tool == Tool.REMOVE_STOP));
         bridgeBtn.setStyle(toolBtnStyle(tool == Tool.BUILD_BRIDGE));
         garageBtn.setStyle(toolBtnStyle(tool == Tool.BUILD_GARAGE));
+        trafficLightBtn.setStyle(toolBtnStyle(tool == Tool.PLACE_TRAFFIC_LIGHT));
+        removeTrafficLightBtn.setStyle(toolBtnStyle(tool == Tool.REMOVE_TRAFFIC_LIGHT));
 
         if (bridgePanel != null) {
             bridgePanel.setVisible(tool == Tool.BUILD_BRIDGE);
