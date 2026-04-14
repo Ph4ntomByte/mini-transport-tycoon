@@ -36,6 +36,10 @@ public abstract class Vehicle {
     public void update(float delta, VehicleManager manager) {
         if (currentRoute == null || path == null || path.isEmpty()) return;
 
+        // ✅ FIX 1: age must scale with time
+        age += delta;
+
+        // ✅ movement (already correct)
         moveProgress += speed * delta;
 
         while (moveProgress >= 1.0f && pathIndex < path.size() - 1) {
@@ -43,9 +47,6 @@ public abstract class Vehicle {
 
             Direction dir = directionTo(currentTile, nextTile);
             if (dir != null && !manager.canEnterTile(this, nextTile, dir)) {
-                // Clamp just below the tile boundary — vehicle waits here,
-                // matching whatever speed the vehicle ahead allows.
-                // Do NOT reset to 0 (that causes the bounce oscillation).
                 moveProgress = 0.95f;
                 return;
             }
@@ -61,8 +62,6 @@ public abstract class Vehicle {
             }
         }
 
-        // Never exceed 1.0 — keeps the vehicle within the current tile
-        // so the renderer always has a well-defined from/to pair
         if (moveProgress > 1.0f) moveProgress = 1.0f;
     }
 
@@ -78,8 +77,9 @@ public abstract class Vehicle {
         if (currentRoute == null) return;
         Stop nextStop = currentRoute.getNextStop(currentTargetStop);
         if (nextStop == null || nextStop == currentTargetStop) return;
+
         currentTargetStop = nextStop;
-        path = null;   // force VehicleManager to compute a new path
+        path = null;
         pathIndex = 0;
         moveProgress = 0;
     }
@@ -126,7 +126,12 @@ public abstract class Vehicle {
     public int getCapacity() { return capacity; }
     public int getAge() { return age; }
     public float getMaintenanceCost() { return maintenanceCost; }
-    public boolean needsMaintenance() { return age > 100; }
+
+    // ✅ FIX 2: maintenance must scale properly
+    public boolean needsMaintenance() {
+        return age >= 100f;
+    }
+
     public Tile getCurrentTile() { return currentTile; }
     public void setCurrentTile(Tile tile) { this.currentTile = tile; }
     public Route getCurrentRoute() { return currentRoute; }
@@ -137,5 +142,6 @@ public abstract class Vehicle {
     public List<Tile> getPath() { return path; }
     public int getPathIndex() { return pathIndex; }
     public float getMoveProgress() { return moveProgress; }
+
     public abstract String getTypeName();
 }
