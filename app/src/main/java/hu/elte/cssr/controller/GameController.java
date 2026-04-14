@@ -19,6 +19,8 @@ public class GameController {
     private static final int STOP_BUILD_COST     = 10_000;
     private static final int STOP_DEMOLISH_REFUND= 5_000;
     private static final int GARAGE_BUILD_COST = 25_000;
+    private static final int TRAFFIC_LIGHT_COST = 8_000;
+    private static final int TRAFFIC_LIGHT_REFUND = 4_000;
 
     // ── Vehicle purchase prices ──────────────────────────────────────────────
     public static final int MINI_BUS_COST    = 15_000;
@@ -120,6 +122,7 @@ public class GameController {
         for (City              c : gameMap.getCities())     c.update(dt);
         for (IndustrialFacility f : gameMap.getFacilities()) f.update(dt);
         if (forestManager  != null) forestManager.update(dt);
+        gameMap.updateTrafficLights(dt);
         vehicleManager.updateAll(dt, gameMap);
         if (currentGameView != null) {
             currentGameView.redrawMap();
@@ -268,6 +271,27 @@ public class GameController {
         }
     }
 
+    // ── Traffic Lights ──────────────────────────────────────────────────────
+    public boolean placeTrafficLight(int x, int y) {
+        if (!gameMap.canPlaceTrafficLight(x, y)) return false;
+        if (economy.getCapital() < TRAFFIC_LIGHT_COST) return false;
+        if (gameMap.placeTrafficLight(x, y)) {
+            economy.deductCost(TRAFFIC_LIGHT_COST);
+            refreshGameHud();
+            if (currentGameView != null) currentGameView.showToast("-$" + String.format("%,d", TRAFFIC_LIGHT_COST) + " · Traffic Light", false);
+            return true;
+        }
+        return false;
+    }
+
+    public boolean removeTrafficLight(int x, int y) {
+        if (!gameMap.removeTrafficLight(x, y)) return false;
+        economy.addIncome(TRAFFIC_LIGHT_REFUND);
+        refreshGameHud();
+        if (currentGameView != null) currentGameView.showToast("+$" + String.format("%,d", TRAFFIC_LIGHT_REFUND), true);
+        return true;
+    }
+
     // ── Garage ────────────────────────────────────────────────────────────── 
     public boolean buildGarage (int x, int y) {
         if (!gameMap.canPlaceGarage(x, y)) return false;
@@ -299,5 +323,13 @@ public class GameController {
     public boolean canRemoveStop(int x, int y)  {
         Tile tile = gameMap.getTile(x, y);
         return tile != null && tile.getType() == TileType.ROAD && tile.hasStop();
+    }
+
+    public boolean canPlaceTrafficLight(int x, int y) {
+        return economy.getCapital() >= TRAFFIC_LIGHT_COST && gameMap.canPlaceTrafficLight(x, y);
+    }
+    public boolean canRemoveTrafficLight(int x, int y) {
+        Tile tile = gameMap.getTile(x, y);
+        return tile != null && tile.hasTrafficLight();
     }
 }

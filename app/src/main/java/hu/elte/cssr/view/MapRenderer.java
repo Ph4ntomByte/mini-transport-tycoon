@@ -318,6 +318,44 @@ class MapRenderer implements ViewConstants {
             gc.setFill(Color.WHITE); gc.setFont(Font.font("SansSerif", FontWeight.BOLD, 7)); gc.fillText("STOP", cx, py + 11);
             gc.setFill(Color.rgb(80, 80, 85)); gc.fillRect(cx - 1, py + 13, 2, T - 16);
         }
+        if (tile.hasTrafficLight()) {
+            drawTrafficLight(gc, tile.getTrafficLight(), px, py);
+        }
         gc.setLineWidth(1); gc.setLineDashes(0);
+    }
+
+    private void drawTrafficLight(GraphicsContext gc, TrafficLight tl, double px, double py) {
+        double T = BASE_TILE_SIZE;
+        Direction greenDir = tl.getCurrentGreenDirection();
+        for (Direction d : tl.getActiveDirections()) {
+            boolean green = (d == greenDir);
+            double cx, cy;
+            switch (d) {
+                case NORTH -> { cx = px + T / 2.0; cy = py + 2; }
+                case SOUTH -> { cx = px + T / 2.0; cy = py + T - 5; }
+                case EAST  -> { cx = px + T - 5;   cy = py + T / 2.0; }
+                case WEST  -> { cx = px + 2;        cy = py + T / 2.0; }
+                default    -> { cx = px; cy = py; }
+            }
+            gc.setFill(Color.rgb(30, 30, 30, 0.85));
+            gc.fillRoundRect(cx - 1, cy - 1, 6, 6, 2, 2);
+            gc.setFill(green ? Color.rgb(0, 220, 0) : Color.rgb(220, 0, 0));
+            gc.fillOval(cx, cy, 4, 4);
+            Direction opp = d.opposite();
+            if (tl.getActiveDirections().contains(opp)) {
+                double ox, oy;
+                switch (opp) {
+                    case NORTH -> { ox = px + T / 2.0; oy = py + 2; }
+                    case SOUTH -> { ox = px + T / 2.0; oy = py + T - 5; }
+                    case EAST  -> { ox = px + T - 5;   oy = py + T / 2.0; }
+                    case WEST  -> { ox = px + 2;        oy = py + T / 2.0; }
+                    default    -> { ox = px; oy = py; }
+                }
+                gc.setFill(Color.rgb(30, 30, 30, 0.85));
+                gc.fillRoundRect(ox - 1, oy - 1, 6, 6, 2, 2);
+                gc.setFill(green ? Color.rgb(0, 220, 0) : Color.rgb(220, 0, 0));
+                gc.fillOval(ox, oy, 4, 4);
+            }
+        }
     }
 }

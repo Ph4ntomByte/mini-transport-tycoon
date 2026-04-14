@@ -110,6 +110,12 @@ public class VehicleManager {
             if (v.getTravelDirection() == direction) return false;
         }
 
+        // Rule 3 — traffic light must be green for approach direction
+        if (tile.hasTrafficLight()) {
+            TrafficLight tl = tile.getTrafficLight();
+            if (!tl.isGreen(direction)) return false;
+        }
+
         return true;
     }
 }

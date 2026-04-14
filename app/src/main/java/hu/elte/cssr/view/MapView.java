@@ -32,6 +32,7 @@ class MapView implements ViewConstants {
 
     private final Consumer<String>   statusUpdater;
     private final BiConsumer<Integer,Integer> cursorUpdater;
+    private Consumer<hu.elte.cssr.model.TrafficLight> trafficLightConfigOpener;
 
     MapView(GameMap gameMap, GameController controller,
             Consumer<String> statusUpdater, BiConsumer<Integer,Integer> cursorUpdater) {
@@ -43,6 +44,7 @@ class MapView implements ViewConstants {
     }
 
     void setVehicleManager(VehicleManager vm) { renderer.setVehicleManager(vm); }
+    void setTrafficLightConfigOpener(Consumer<hu.elte.cssr.model.TrafficLight> opener) { this.trafficLightConfigOpener = opener; }
 
     void startRouteBuild(Runnable onFinished) {
         buildingRoute = true;
@@ -107,7 +109,9 @@ class MapView implements ViewConstants {
                     case REMOVE_STOP   -> controller.removeStop(tx, ty);
                     case BUILD_BRIDGE  -> handleBridgeClick(tx, ty, toolbar.getSelectedBridgeType());
                     case BUILD_GARAGE  -> controller.buildGarage(tx, ty);
-                    default            -> false;
+                    case PLACE_TRAFFIC_LIGHT  -> handleTrafficLightPlace(tx, ty);
+                    case REMOVE_TRAFFIC_LIGHT -> handleTrafficLightRemove(tx, ty);
+                    default            -> { handleNoneClick(tx, ty); yield false; }
                 };
                 if (ok) redraw();
             }
@@ -191,6 +195,40 @@ class MapView implements ViewConstants {
         statusUpdater.accept("Stop " + pendingStops.size() + " added. Keep clicking stops, or click Finish Route.");
         redraw();
         if (onRouteFinished != null) onRouteFinished.run();
+    }
+
+    private boolean handleTrafficLightPlace(int tx, int ty) {
+        if (controller.placeTrafficLight(tx, ty)) {
+            statusUpdater.accept("Traffic light placed at (" + tx + ", " + ty + ")");
+            return true;
+        }
+        Tile tile = gameMap.getTile(tx, ty);
+        if (tile == null || tile.getType() != TileType.ROAD) {
+            statusUpdater.accept("Traffic lights can only be placed on road tiles.");
+        } else if (tile.hasTrafficLight()) {
+            statusUpdater.accept("This intersection already has a traffic light.");
+        } else if (!gameMap.isIntersection(tx, ty)) {
+            statusUpdater.accept("Traffic lights require a 3-way or 4-way intersection.");
+        } else {
+            statusUpdater.accept("Cannot place traffic light here — not enough funds?");
+        }
+        return false;
+    }
+
+    private boolean handleTrafficLightRemove(int tx, int ty) {
+        if (controller.removeTrafficLight(tx, ty)) {
+            statusUpdater.accept("Traffic light removed.");
+            return true;
+        }
+        statusUpdater.accept("No traffic light here to remove.");
+        return false;
+    }
+
+    private void handleNoneClick(int tx, int ty) {
+        Tile tile = gameMap.getTile(tx, ty);
+        if (tile != null && tile.hasTrafficLight() && trafficLightConfigOpener != null) {
+            trafficLightConfigOpener.accept(tile.getTrafficLight());
+        }
     }
 
     private void applyTransform() {
