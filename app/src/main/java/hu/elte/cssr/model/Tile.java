@@ -7,6 +7,7 @@ public class Tile {
     private boolean hasStop;
     private int treeCount  = 0;
     private BridgeType bridgeType = null;
+    private TrafficLight trafficLight = null;
 
     public Tile(int x, int y) {
         this.x = x;
@@ -31,4 +32,8 @@ public class Tile {
 
     public boolean isPassable() { return type != TileType.WATER; }
     public boolean isRoad() { return type == TileType.ROAD; }
+
+    public TrafficLight getTrafficLight() { return trafficLight; }
+    public void setTrafficLight(TrafficLight tl) { this.trafficLight = tl; }
+    public boolean hasTrafficLight() { return trafficLight != null; }
 }
