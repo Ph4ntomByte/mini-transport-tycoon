@@ -50,6 +50,7 @@ public class GameMap {
         placeFacility(6, 6, 2, 2, "Iron Mine", GoodsType.IRON_ORE, new ArrayList<>(), 100, 5, 0);
         placeFacility(12, 8, 2, 2, "Sawmill", GoodsType.WOOD, new ArrayList<>(), 100, 5, 0);
         placeFacility(4, 14, 2, 2, "Steel Works", GoodsType.STEEL, Arrays.asList(GoodsType.IRON_ORE, GoodsType.COAL), 100, 3, 2);
+        placeFacility(18, 12, 2, 2, "Paper Mill", GoodsType.PAPER, Arrays.asList(GoodsType.WOOD), 100, 4, 3);
     }
 
     private void placeCity(int startX, int startY, int w, int h, String name, int population) {

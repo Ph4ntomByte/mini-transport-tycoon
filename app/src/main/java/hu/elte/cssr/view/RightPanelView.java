@@ -17,10 +17,10 @@ class RightPanelView implements ViewConstants {
 
     private VBox   panelRoot;
     private VBox   contentArea;
-    private Button tabRoutes, tabStops, tabVehicles;
+    private Button tabRoutes, tabStops, tabVehicles, tabCities, tabFacilities;
     private Label  statusLabel;
 
-    private enum Tab { ROUTES, STOPS, VEHICLES }
+    private enum Tab { ROUTES, STOPS, VEHICLES, CITIES, FACILITIES }
     private Tab activeTab = Tab.ROUTES;
 
     private final Map<Stop, CheckBox> stopChecks      = new LinkedHashMap<>();
@@ -34,11 +34,13 @@ class RightPanelView implements ViewConstants {
     }
 
     VBox build() {
-        tabRoutes   = tabBtn("Routes",   Tab.ROUTES);
-        tabStops    = tabBtn("Stops",    Tab.STOPS);
-        tabVehicles = tabBtn("Vehicles", Tab.VEHICLES);
+        tabRoutes     = tabBtn("Routes",     Tab.ROUTES);
+        tabStops      = tabBtn("Stops",      Tab.STOPS);
+        tabVehicles   = tabBtn("Vehicles",   Tab.VEHICLES);
+        tabCities     = tabBtn("Cities",     Tab.CITIES);
+        tabFacilities = tabBtn("Facilities", Tab.FACILITIES);
 
-        HBox tabBar = new HBox(0, tabRoutes, tabStops, tabVehicles);
+        HBox tabBar = new HBox(0, tabRoutes, tabStops, tabVehicles, tabCities, tabFacilities);
         tabBar.setStyle(
             "-fx-background-color: #0e1220;" +
             "-fx-border-color: " + C_BORDER + ";" +
@@ -74,9 +76,11 @@ class RightPanelView implements ViewConstants {
         updateTabStyles();
         contentArea.getChildren().clear();
         switch (activeTab) {
-            case ROUTES   -> buildRoutesTab();
-            case STOPS    -> buildStopsTab();
-            case VEHICLES -> buildVehiclesTab();
+            case ROUTES     -> buildRoutesTab();
+            case STOPS      -> buildStopsTab();
+            case VEHICLES   -> buildVehiclesTab();
+            case CITIES     -> buildCitiesTab();
+            case FACILITIES -> buildFacilitiesTab();
         }
     }
 
@@ -90,6 +94,8 @@ class RightPanelView implements ViewConstants {
         tabRoutes.setStyle(tabStyle(activeTab == Tab.ROUTES));
         tabStops.setStyle(tabStyle(activeTab == Tab.STOPS));
         tabVehicles.setStyle(tabStyle(activeTab == Tab.VEHICLES));
+        tabCities.setStyle(tabStyle(activeTab == Tab.CITIES));
+        tabFacilities.setStyle(tabStyle(activeTab == Tab.FACILITIES));
     }
 
     // ── ROUTES TAB ────────────────────────────────────────────────────────────
@@ -198,7 +204,7 @@ class RightPanelView implements ViewConstants {
             ComboBox<GoodsType> goodsCombo = null;
             if (opt.goods() != null) {
                 goodsCombo = new ComboBox<>();
-                goodsCombo.getItems().addAll(GoodsType.IRON_ORE, GoodsType.WOOD, GoodsType.COAL, GoodsType.STEEL);
+                goodsCombo.getItems().addAll(GoodsType.IRON_ORE, GoodsType.WOOD, GoodsType.COAL, GoodsType.STEEL, GoodsType.PAPER);
                 goodsCombo.getSelectionModel().selectFirst();
                 goodsCombo.setMaxWidth(Double.MAX_VALUE);
                 goodsCombo.setStyle(comboStyle());
@@ -345,6 +351,95 @@ class RightPanelView implements ViewConstants {
         }
 
         if (!any) list.getChildren().add(emptyHint("No vehicles in service.\nAssign vehicles to routes."));
+
+        ScrollPane scroll = scroll(list);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+        contentArea.getChildren().add(scroll);
+    }
+
+    // ── CITIES TAB ────────────────────────────────────────────────────────────
+
+    private void buildCitiesTab() {
+        VBox list = new VBox(6);
+        list.setPadding(new Insets(10, 10, 10, 10));
+        list.getChildren().add(sectionHeader("CITIES"));
+
+        boolean any = false;
+        for (City c : gameMap.getCities()) {
+            any = true;
+
+            Label name = new Label("🏙 " + c.getName());
+            name.setStyle("-fx-font-size: 13; -fx-font-weight: bold; -fx-text-fill: " + C_ACCENT + ";");
+
+            Label stats = new Label("Pop: " + c.getPopulation() + " | Size: " + c.getSize());
+            stats.setStyle("-fx-font-size: 11; -fx-text-fill: " + C_TEXT_DIM + ";");
+
+            VBox demandsBox = new VBox(2);
+            Label dHead = new Label("Demands:");
+            dHead.setStyle("-fx-font-size: 10; -fx-text-fill: " + C_TEXT + "; -fx-underline: true;");
+            demandsBox.getChildren().add(dHead);
+
+            for (GoodsType g : GoodsType.values()) {
+                int d = c.getDemand(g);
+                if (d > 0) {
+                    Label dLbl = new Label(" • " + g.name() + ": " + d);
+                    dLbl.setStyle("-fx-font-size: 10; -fx-text-fill: " + C_GOLD + ";");
+                    demandsBox.getChildren().add(dLbl);
+                }
+            }
+
+            VBox card = new VBox(4, name, stats, demandsBox);
+            card.setPadding(new Insets(8, 10, 8, 10));
+            card.setStyle(cardStyle());
+            list.getChildren().add(card);
+        }
+
+        if (!any) list.getChildren().add(emptyHint("No cities discovered."));
+
+        ScrollPane scroll = scroll(list);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+        contentArea.getChildren().add(scroll);
+    }
+
+    // ── FACILITIES TAB ────────────────────────────────────────────────────────
+
+    private void buildFacilitiesTab() {
+        VBox list = new VBox(6);
+        list.setPadding(new Insets(10, 10, 10, 10));
+        list.getChildren().add(sectionHeader("FACILITIES"));
+
+        boolean any = false;
+        for (IndustrialFacility f : gameMap.getFacilities()) {
+            any = true;
+
+            Label name = new Label("🏭 " + f.getName());
+            name.setStyle("-fx-font-size: 13; -fx-font-weight: bold; -fx-text-fill: " + C_ACCENT + ";");
+
+            Label produces = new Label("Produces: " + f.getProduces().name());
+            produces.setStyle("-fx-font-size: 11; -fx-text-fill: " + C_GREEN + ";");
+
+            Label stock = new Label("Stock: " + f.getStock() + " / " + f.getMaxStock());
+            stock.setStyle("-fx-font-size: 10; -fx-text-fill: " + C_TEXT_DIM + ";");
+
+            ProgressBar bar = new ProgressBar((double) f.getStock() / f.getMaxStock());
+            bar.setMaxWidth(Double.MAX_VALUE);
+            bar.setStyle("-fx-accent: " + C_GREEN + ";");
+
+            VBox card = new VBox(4, name, produces, stock, bar);
+
+            List<GoodsType> consumes = f.getConsumes();
+            if (consumes != null && !consumes.isEmpty()) {
+                Label consumesLbl = new Label("Consumes: " + consumes.stream().map(Enum::name).collect(Collectors.joining(", ")));
+                consumesLbl.setStyle("-fx-font-size: 10; -fx-text-fill: " + C_GOLD + ";");
+                card.getChildren().add(consumesLbl);
+            }
+
+            card.setPadding(new Insets(8, 10, 8, 10));
+            card.setStyle(cardStyle());
+            list.getChildren().add(card);
+        }
+
+        if (!any) list.getChildren().add(emptyHint("No industrial facilities."));
 
         ScrollPane scroll = scroll(list);
         VBox.setVgrow(scroll, Priority.ALWAYS);
