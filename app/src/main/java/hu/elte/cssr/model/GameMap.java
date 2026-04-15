@@ -1,5 +1,7 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -9,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 
-public class GameMap {
+public class GameMap implements java.io.Serializable {
     private final int width;
     private final int height;
     private final Tile[][] tiles;

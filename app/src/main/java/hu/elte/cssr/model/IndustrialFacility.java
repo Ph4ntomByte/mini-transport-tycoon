@@ -1,9 +1,11 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 import java.util.ArrayList;
 import java.util.List;
 
-public class IndustrialFacility {
+public class IndustrialFacility implements java.io.Serializable {
     private static int nextId = 1;
 
     private final int id;

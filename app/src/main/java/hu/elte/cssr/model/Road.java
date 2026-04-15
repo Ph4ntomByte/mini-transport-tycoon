@@ -1,9 +1,11 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 import java.util.EnumMap;
 import java.util.Map;
 
-public class Road {
+public class Road implements java.io.Serializable {
     private final Tile tile;
     private final Map<Direction, Road> connections;
     private int speedLimit;

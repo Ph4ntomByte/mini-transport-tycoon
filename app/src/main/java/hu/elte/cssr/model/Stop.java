@@ -1,11 +1,13 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-public class Stop {
+public class Stop implements java.io.Serializable {
     private final Tile tile;
     private final List<Route> routes;
     private final Map<GoodsType, Integer> waitingGoods;

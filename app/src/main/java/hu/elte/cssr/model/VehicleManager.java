@@ -1,9 +1,11 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 import java.util.ArrayList;
 import java.util.List;
 
-public class VehicleManager {
+public class VehicleManager implements java.io.Serializable {
     private final List<Vehicle> vehicles;
 
     // Vehicle IDs currently mid-turn — movement frozen until turn completes

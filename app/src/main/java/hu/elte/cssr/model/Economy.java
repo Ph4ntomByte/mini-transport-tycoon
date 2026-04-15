@@ -1,6 +1,8 @@
 package hu.elte.cssr.model;
 
-public class Economy {
+import java.io.Serializable;
+
+public class Economy implements java.io.Serializable {
     private float capital;
     private float totalIncome;
     private float totalExpenses;
