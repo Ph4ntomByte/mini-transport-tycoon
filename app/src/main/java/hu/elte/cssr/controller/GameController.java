@@ -45,11 +45,10 @@ public class GameController {
 
     public void resumeGame(Stage stage) {
         if (!hasActiveGame()) return;
+        stage.hide();
         stage.setScene(currentGameView.createScene());
         stage.setTitle("Mini Transport Tycoon — Playing");
-        javafx.geometry.Rectangle2D screen = javafx.stage.Screen.getPrimary().getVisualBounds();
-        stage.setX(screen.getMinX()); stage.setY(screen.getMinY());
-        stage.setWidth(screen.getWidth()); stage.setHeight(screen.getHeight());
+        stage.setMaximized(true);
         stage.show();
         startGameLoop();
         refreshGameHud();
@@ -82,12 +81,11 @@ public class GameController {
         this.forestManager  = new hu.elte.cssr.model.ForestManager(this.gameMap);
 
         currentGameView = new GameView(stage, this, gameMap, economy);
+        stage.hide(); // Hide before setting the new scene to force OS window geometry recalculation
         stage.setResizable(true);
-        javafx.geometry.Rectangle2D screen = javafx.stage.Screen.getPrimary().getVisualBounds();
-        stage.setX(screen.getMinX()); stage.setY(screen.getMinY());
-        stage.setWidth(screen.getWidth()); stage.setHeight(screen.getHeight());
         stage.setScene(currentGameView.createScene());
         stage.setTitle("Mini Transport Tycoon — Playing");
+        stage.setMaximized(true);
         stage.show();
 
         refreshGameHud();
