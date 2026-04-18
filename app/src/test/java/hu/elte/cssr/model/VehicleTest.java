@@ -35,19 +35,21 @@ class VehicleTest {
 
     @Test
     void vehicleMovesAlongPath() {
-        Stop s1 = map.getStopAt(5, 5);
-        Stop s2 = map.getStopAt(12, 5);
+        Stop s1 = map.buildStop(5, 5);
+        Stop s2 = map.buildStop(12, 5);
+        if (s1 == null) s1 = map.getStopAt(5, 5);
+        if (s2 == null) s2 = map.getStopAt(12, 5);
         Route route = map.createRoute(List.of(s1, s2));
-
+ 
         MiniBus bus = new MiniBus();
         bus.setCurrentTile(s1.getTile());
         bus.setCurrentTargetStop(s2);
         route.assignVehicle(bus);
         vm.addVehicle(bus);
-
+ 
         List<Tile> path = map.findPath(s1.getTile(), s2.getTile());
         bus.setPath(path);
-
+ 
         Tile startTile = bus.getCurrentTile();
         for (int i = 0; i < 20; i++) bus.update(1.0f, vm);
         assertNotEquals(startTile, bus.getCurrentTile());
