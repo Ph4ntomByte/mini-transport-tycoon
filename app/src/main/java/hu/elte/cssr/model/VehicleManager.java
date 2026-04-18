@@ -8,6 +8,10 @@ public class VehicleManager {
 
     // Vehicle IDs currently mid-turn — movement frozen until turn completes
     private final java.util.Set<Integer> turningVehicles = new java.util.HashSet<>();
+    private java.util.function.BiConsumer<String,Boolean> toastCallback;
+
+    public void setToastCallback(java.util.function.BiConsumer<String,Boolean> cb) { this.toastCallback = cb; }
+    private void toast(String msg, boolean income) { if (toastCallback != null) toastCallback.accept(msg, income); }
 
     public VehicleManager() {
         this.vehicles = new ArrayList<>();
@@ -49,7 +53,16 @@ public class VehicleManager {
 
             // Skip movement update while mid-turn (renderer controls this)
             if (!turningVehicles.contains(vehicle.getId())) {
+                int cargoBefore = vehicle.getCargo();
                 vehicle.update(deltaTime, this);
+                int cargoAfter = vehicle.getCargo();
+                if (cargoAfter > cargoBefore) {
+                    String g = vehicle.getAcceptedGoods() != null ? vehicle.getAcceptedGoods().name() : "Goods";
+                    toast(g + " loaded (" + cargoAfter + ")", false);
+                } else if (cargoAfter < cargoBefore && cargoBefore > 0) {
+                    String g = vehicle.getAcceptedGoods() != null ? vehicle.getAcceptedGoods().name() : "Goods";
+                    toast(g + " delivered (" + cargoBefore + ")", true);
+                }
             }
 
             // At end of path AND vehicle has fully settled on its tile (moveProgress < 0.05)
@@ -75,6 +88,7 @@ public class VehicleManager {
             }
         }
     }
+
 
     public List<Vehicle> getVehiclesOnTile(Tile tile) {
         List<Vehicle> result = new ArrayList<>();

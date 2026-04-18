@@ -44,13 +44,46 @@ public class GameMap {
     }
 
     private void placeCitiesAndFacilities() {
-        placeCity(2, 2, 3, 3, "Northville", 500);
-        placeCity(10, 2, 3, 3, "Eastburg", 750);
-        placeCity(2, 10, 3, 3, "Southton", 600);
-        placeFacility(6, 6, 2, 2, "Iron Mine", GoodsType.IRON_ORE, new ArrayList<>(), 100, 5, 0);
-        placeFacility(12, 8, 2, 2, "Sawmill", GoodsType.WOOD, new ArrayList<>(), 100, 5, 0);
-        placeFacility(4, 14, 2, 2, "Steel Works", GoodsType.STEEL, Arrays.asList(GoodsType.IRON_ORE, GoodsType.COAL), 100, 3, 2);
-        placeFacility(18, 12, 2, 2, "Paper Mill", GoodsType.PAPER, Arrays.asList(GoodsType.WOOD), 100, 4, 3);
+        int w = width, h = height;
+        // 4 cities spread across map
+        tryPlaceCity(2,     2,     3, 3, "Northville", 500);
+        tryPlaceCity(w-6,   2,     3, 3, "Eastburg",   750);
+        tryPlaceCity(2,     h-6,   3, 3, "Southton",   600);
+        tryPlaceCity(w-6,   h-6,   3, 3, "Farfield",   550);
+
+        // Simple 2-step chain:
+        // Iron Mine produces Iron Ore
+        // Steel Works consumes Iron Ore, produces Steel
+        // Steel must be trucked to a city stop to earn income
+        tryPlaceFacility(w/4,     h/2-1,  2, 2, "Iron Mine",   GoodsType.IRON_ORE,
+                         new ArrayList<>(),
+                         100, 5, 0);
+        tryPlaceFacility(w*3/4-2, h/2-1,  2, 2, "Steel Works", GoodsType.STEEL,
+                         Arrays.asList(GoodsType.IRON_ORE),
+                         80,  3, 1);
+    }
+
+
+    private boolean isFreeArea(int startX, int startY, int w, int h) {
+        for (int x = startX; x < startX + w; x++) {
+            for (int y = startY; y < startY + h; y++) {
+                if (!inBounds(x, y)) return false;
+                TileType t = tiles[x][y].getType();
+                if (t != TileType.EMPTY && t != TileType.FOREST) return false;
+            }
+        }
+        return true;
+    }
+
+    private void tryPlaceCity(int startX, int startY, int w, int h, String name, int population) {
+        if (isFreeArea(startX, startY, w, h)) placeCity(startX, startY, w, h, name, population);
+    }
+
+    private void tryPlaceFacility(int startX, int startY, int w, int h, String name,
+                                   GoodsType produces, java.util.List<GoodsType> consumes,
+                                   int maxStock, int productionRate, int consumptionRate) {
+        if (isFreeArea(startX, startY, w, h))
+            placeFacility(startX, startY, w, h, name, produces, consumes, maxStock, productionRate, consumptionRate);
     }
 
     private void placeCity(int startX, int startY, int w, int h, String name, int population) {
@@ -62,6 +95,40 @@ public class GameMap {
             }
         }
         cities.add(city);
+        // Build internal road network through the centre row and column of the city block
+        // Vehicles can pathfind through the city using these roads
+        int midY = startY + h / 2;
+        int midX = startX + w / 2;
+        for (int x = startX; x < startX + w && x < width; x++) {
+            Tile t = tiles[x][midY];
+            city.addInternalRoad(t);
+            if (!roads.containsKey(t)) {
+                Road road = new Road(t);
+                roads.put(t, road);
+            }
+        }
+        for (int y = startY; y < startY + h && y < height; y++) {
+            Tile t = tiles[midX][y];
+            city.addInternalRoad(t);
+            if (!roads.containsKey(t)) {
+                Road road = new Road(t);
+                roads.put(t, road);
+            }
+        }
+        // Connect internal roads to each other
+        for (Tile t : city.getInternalRoads()) {
+            Road road = roads.get(t);
+            if (road == null) continue;
+            for (Direction dir : Direction.values()) {
+                int nx = t.getX() + dir.dx, ny = t.getY() + dir.dy;
+                if (!inBounds(nx, ny)) continue;
+                Road nb = roads.get(tiles[nx][ny]);
+                if (nb != null) {
+                    road.connect(dir, nb);
+                    nb.connect(dir.opposite(), road);
+                }
+            }
+        }
     }
 
     private void placeFacility(int startX, int startY, int w, int h, String name, GoodsType produces,
@@ -169,7 +236,33 @@ public class GameMap {
     public boolean canPlaceStop(int x, int y) {
         if (!inBounds(x, y)) return false;
         Tile tile = tiles[x][y];
-        return tile.getType() == TileType.ROAD && !tile.hasStop();
+        if (tile.getType() != TileType.ROAD || tile.hasStop()) return false;
+        // Stop must be adjacent to a city or facility tile
+        for (Direction dir : Direction.values()) {
+            int nx = x + dir.dx, ny = y + dir.dy;
+            if (!inBounds(nx, ny)) continue;
+            TileType t = tiles[nx][ny].getType();
+            if (t == TileType.CITY || t == TileType.FACILITY) return true;
+        }
+        return false;
+    }
+
+    /** Returns a display name for the stop based on adjacent city/facility. */
+    public String getStopName(int x, int y) {
+        for (Direction dir : Direction.values()) {
+            int nx = x + dir.dx, ny = y + dir.dy;
+            if (!inBounds(nx, ny)) continue;
+            TileType t = tiles[nx][ny].getType();
+            if (t == TileType.FACILITY) {
+                for (IndustrialFacility f : facilities)
+                    if (f.getOccupiedTiles().contains(tiles[nx][ny])) return f.getName();
+            }
+            if (t == TileType.CITY) {
+                for (City c : cities)
+                    if (c.getOccupiedTiles().contains(tiles[nx][ny])) return c.getName();
+            }
+        }
+        return "Stop (" + x + "," + y + ")";
     }
 
     public boolean placeStop(int x, int y) {
@@ -177,6 +270,19 @@ public class GameMap {
         Tile tile = tiles[x][y];
         tile.setStop(true);
         Stop stop = new Stop(tile);
+        // If adjacent to a consuming facility (e.g. Steel Works), this is a
+        // delivery-only stop — vehicles drop off here but don't pick up
+        for (Direction dir : Direction.values()) {
+            int nx = x + dir.dx, ny = y + dir.dy;
+            if (!inBounds(nx, ny)) continue;
+            if (tiles[nx][ny].getType() == TileType.FACILITY) {
+                for (IndustrialFacility f : facilities) {
+                    if (f.getOccupiedTiles().contains(tiles[nx][ny]) && !f.getConsumes().isEmpty()) {
+                        stop.setLoadingAllowed(false);
+                    }
+                }
+            }
+        }
         stops.add(stop);
         stopMap.put(tile, stop);
         return true;

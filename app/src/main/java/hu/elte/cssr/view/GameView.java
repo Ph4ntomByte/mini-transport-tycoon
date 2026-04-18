@@ -11,7 +11,6 @@ import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.layout.*;
-import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 
@@ -86,6 +85,7 @@ public class GameView implements ViewConstants {
     }
 
     public void redrawMap() { mapView.redraw(); }
+    public javafx.stage.Stage getStage() { return stage; }
 
     public void showOverlay(StackPane overlay) {
         if (!sceneRoot.getChildren().contains(overlay))
