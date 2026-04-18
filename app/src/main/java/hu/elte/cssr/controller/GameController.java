@@ -19,6 +19,8 @@ public class GameController {
     private static final int STOP_BUILD_COST         =  10_000;
     private static final int STOP_DEMOLISH_REFUND    =   5_000;
     private static final int GARAGE_BUILD_COST       =  25_000;
+    private static final int TRAFFIC_LIGHT_COST      =   8_000;
+    private static final int TRAFFIC_LIGHT_REFUND    =   4_000;
 
     // ── Vehicle purchase prices ───────────────────────────────────────────────
     public static final int MINI_BUS_COST    =  15_000;
@@ -36,10 +38,8 @@ public class GameController {
     private AnimationTimer gameLoop;
     private long           lastFrameNanos;
     private boolean        bankruptcyShown  = false;
-    // Toast throttling — only show one toast per interval to prevent UI flooding
     private long           lastToastTimeMs  = 0;
     private static final long TOAST_INTERVAL_MS = 800;
-    // Batch income toasts — accumulate and show total
     private int            pendingIncomeAmt = 0;
     private String         pendingIncomeLabel = "";
 
@@ -51,11 +51,10 @@ public class GameController {
 
     public void resumeGame(Stage stage) {
         if (!hasActiveGame()) return;
+        stage.hide();
         stage.setScene(currentGameView.createScene());
         stage.setTitle("Mini Transport Tycoon — Playing");
-        javafx.geometry.Rectangle2D screen = javafx.stage.Screen.getPrimary().getVisualBounds();
-        stage.setX(screen.getMinX()); stage.setY(screen.getMinY());
-        stage.setWidth(screen.getWidth()); stage.setHeight(screen.getHeight());
+        stage.setMaximized(true);
         stage.show();
         startGameLoop();
         refreshGameHud();
@@ -96,12 +95,11 @@ public class GameController {
         this.forestManager = new ForestManager(this.gameMap);
 
         currentGameView = new GameView(stage, this, gameMap, economy);
+        stage.hide();
         stage.setResizable(true);
-        javafx.geometry.Rectangle2D screen = javafx.stage.Screen.getPrimary().getVisualBounds();
-        stage.setX(screen.getMinX()); stage.setY(screen.getMinY());
-        stage.setWidth(screen.getWidth()); stage.setHeight(screen.getHeight());
         stage.setScene(currentGameView.createScene());
         stage.setTitle("Mini Transport Tycoon — Playing");
+        stage.setMaximized(true);
         stage.show();
 
         refreshGameHud();
@@ -120,7 +118,6 @@ public class GameController {
                 lastFrameNanos = now;
                 timeManager.update(delta);
                 int ticks = timeManager.consumeReadyTicks();
-                // Cap ticks per frame so the UI thread never gets starved
                 int maxTicksPerFrame = 10;
                 for (int i = 0; i < Math.min(ticks, maxTicksPerFrame); i++) updateSimulationTick();
                 if (currentGameView != null) currentGameView.redrawMap();
@@ -140,6 +137,7 @@ public class GameController {
         for (City               c : gameMap.getCities())     c.update(dt);
         for (IndustrialFacility f : gameMap.getFacilities()) f.update(dt);
         if (forestManager != null) forestManager.update(dt);
+        gameMap.updateTrafficLights(dt);
         vehicleManager.updateAll(dt, gameMap);
         processGoodsTransfers();
         deductMaintenanceCosts(dt);
@@ -188,21 +186,16 @@ public class GameController {
                 if (!gameMap.inBounds(nx, ny)) continue;
                 Tile nb = gameMap.getTile(nx, ny);
 
-                // ── Raw facility → stop ───────────────────────────────────────
                 if (nb.getType() == TileType.FACILITY) {
                     IndustrialFacility fac = getFacilityAt(nx, ny);
                     if (fac == null) continue;
 
-                    // Raw producer: push stock into stop only if a vehicle
-                    // is actively assigned to a route that uses this stop.
-                    // This prevents the facility draining with no trucks running.
                     if (fac.getConsumes().isEmpty() && fac.getStock() > 0
                             && stopHasActiveVehicle(stop)) {
                         int taken = fac.takeStock(Math.min(fac.getStock(), 5));
                         stop.loadGoods(fac.getProduces(), taken);
                     }
 
-                    // Processor (Steel Works): pull delivered input from stop into facility
                     if (!fac.getConsumes().isEmpty()) {
                         for (GoodsType g : fac.getConsumes()) {
                             int waiting = stop.getWaitingGoods(g);
@@ -212,8 +205,6 @@ public class GameController {
                                 fac.deliverInput(g, take);
                             }
                         }
-                        // Push processed output into stop so trucks can deliver to city,
-                        // but only if a vehicle is assigned to a route using this stop.
                         if (fac.getStock() > 0 && stopHasActiveVehicle(stop)) {
                             int taken = fac.takeStock(Math.min(fac.getStock(), 5));
                             stop.loadGoods(fac.getProduces(), taken);
@@ -221,23 +212,19 @@ public class GameController {
                     }
                 }
 
-                // ── City neighbour ────────────────────────────────────────────
                 if (nb.getType() == TileType.CITY) {
                     City city = getCityAt(nx, ny);
                     if (city == null) continue;
 
-                    // Slowly fill stop with passengers for buses to board (cap at 20)
-                    int passDemand    = city.getDemand(GoodsType.PASSENGERS);
-                    int currentPass   = stop.getWaitingGoods(GoodsType.PASSENGERS);
+                    int passDemand  = city.getDemand(GoodsType.PASSENGERS);
+                    int currentPass = stop.getWaitingGoods(GoodsType.PASSENGERS);
                     if (passDemand > 0 && currentPass < 20) {
                         stop.loadGoods(GoodsType.PASSENGERS, 1);
                     }
 
-                    // Deliver finished goods (e.g. Steel) that a truck dropped here → income
-                    // Passenger income is handled via the vehicle delivery callback instead
                     for (GoodsType g : GoodsType.values()) {
                         if (g == GoodsType.PASSENGERS) continue;
-                        int waiting   = stop.getWaitingGoods(g);
+                        int waiting    = stop.getWaitingGoods(g);
                         if (waiting <= 0) continue;
                         int cityDemand = city.getDemand(g);
                         if (cityDemand <= 0) continue;
@@ -257,7 +244,6 @@ public class GameController {
         }
     }
 
-    /** Returns true if any route that includes this stop has a vehicle assigned. */
     private boolean stopHasActiveVehicle(Stop stop) {
         for (Route r : gameMap.getRoutes()) {
             if (r.getAssignedVehicle() != null && r.getStops().contains(stop)) return true;
@@ -298,7 +284,6 @@ public class GameController {
             timeManager.getSpeedText(),
             timeManager.getTimeText()
         );
-        // Flush batched income toast, throttled
         if (pendingIncomeAmt > 0) {
             long now = System.currentTimeMillis();
             if (now - lastToastTimeMs >= TOAST_INTERVAL_MS) {
@@ -313,10 +298,10 @@ public class GameController {
 
     // ── Speed controls ────────────────────────────────────────────────────────
 
-    public void setPaused()        { if (timeManager != null) { timeManager.pause();                     refreshGameHud(); } }
-    public void setNormalSpeed()   { if (timeManager != null) { timeManager.setSpeed(GameSpeed.NORMAL);   refreshGameHud(); } }
-    public void setFastSpeed()     { if (timeManager != null) { timeManager.setSpeed(GameSpeed.FAST);     refreshGameHud(); } }
-    public void setVeryFastSpeed() { if (timeManager != null) { timeManager.setSpeed(GameSpeed.VERY_FAST);refreshGameHud(); } }
+    public void setPaused()        { if (timeManager != null) { timeManager.pause();                      refreshGameHud(); } }
+    public void setNormalSpeed()   { if (timeManager != null) { timeManager.setSpeed(GameSpeed.NORMAL);    refreshGameHud(); } }
+    public void setFastSpeed()     { if (timeManager != null) { timeManager.setSpeed(GameSpeed.FAST);      refreshGameHud(); } }
+    public void setVeryFastSpeed() { if (timeManager != null) { timeManager.setSpeed(GameSpeed.VERY_FAST); refreshGameHud(); } }
 
     // ── Road ──────────────────────────────────────────────────────────────────
 
@@ -442,7 +427,6 @@ public class GameController {
         v.setCurrentTile(first.getTile());
         v.setCurrentTargetStop(second);
 
-        // Passenger delivery callback — fires when bus unloads at a city stop
         v.setOnDeliveryCallback((g, amount) -> {
             if (g == GoodsType.PASSENGERS && isAdjacentToCity(v.getCurrentTargetStop())) {
                 int income = amount * 200;
@@ -471,6 +455,30 @@ public class GameController {
         }
     }
 
+    // ── Traffic Lights ────────────────────────────────────────────────────────
+
+    public boolean placeTrafficLight(int x, int y) {
+        if (!gameMap.canPlaceTrafficLight(x, y)) return false;
+        if (economy.getCapital() < TRAFFIC_LIGHT_COST) return false;
+        if (gameMap.placeTrafficLight(x, y)) {
+            economy.deductCost(TRAFFIC_LIGHT_COST);
+            refreshGameHud();
+            if (currentGameView != null)
+                currentGameView.showToast("-$" + String.format("%,d", TRAFFIC_LIGHT_COST) + " Traffic Light", false);
+            return true;
+        }
+        return false;
+    }
+
+    public boolean removeTrafficLight(int x, int y) {
+        if (!gameMap.removeTrafficLight(x, y)) return false;
+        economy.addIncome(TRAFFIC_LIGHT_REFUND);
+        refreshGameHud();
+        if (currentGameView != null)
+            currentGameView.showToast("+$" + String.format("%,d", TRAFFIC_LIGHT_REFUND), true);
+        return true;
+    }
+
     // ── Garage ────────────────────────────────────────────────────────────────
 
     public boolean buildGarage(int x, int y) {
@@ -495,11 +503,18 @@ public class GameController {
     public TimeManager    getTimeManager()    { return timeManager; }
     public float          getCapital()        { return economy.getCapital(); }
 
-    public boolean canBuildRoad(int x, int y)   { return economy.getCapital() >= ROAD_BUILD_COST  && gameMap.canBuildRoad(x, y); }
-    public boolean canDemolishRoad(int x, int y) { return gameMap.canDemolishRoad(x, y); }
-    public boolean canPlaceStop(int x, int y)    { return economy.getCapital() >= STOP_BUILD_COST  && gameMap.canPlaceStop(x, y); }
-    public boolean canRemoveStop(int x, int y)   {
+    public boolean canBuildRoad(int x, int y)    { return economy.getCapital() >= ROAD_BUILD_COST && gameMap.canBuildRoad(x, y); }
+    public boolean canDemolishRoad(int x, int y)  { return gameMap.canDemolishRoad(x, y); }
+    public boolean canPlaceStop(int x, int y)     { return economy.getCapital() >= STOP_BUILD_COST && gameMap.canPlaceStop(x, y); }
+    public boolean canRemoveStop(int x, int y)    {
         Tile tile = gameMap.getTile(x, y);
         return tile != null && tile.getType() == TileType.ROAD && tile.hasStop();
+    }
+    public boolean canPlaceTrafficLight(int x, int y) {
+        return economy.getCapital() >= TRAFFIC_LIGHT_COST && gameMap.canPlaceTrafficLight(x, y);
+    }
+    public boolean canRemoveTrafficLight(int x, int y) {
+        Tile tile = gameMap.getTile(x, y);
+        return tile != null && tile.hasTrafficLight();
     }
 }

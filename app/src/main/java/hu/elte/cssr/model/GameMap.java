@@ -21,6 +21,7 @@ public class GameMap {
     private final List<IndustrialFacility> facilities;
     private final List<Garage> garages;
     private final Map<Tile, Garage> garageMap;
+    private final List<TrafficLight> trafficLights;
 
     public GameMap(int width, int height) {
         this.width = width;
@@ -34,6 +35,7 @@ public class GameMap {
         this.facilities = new ArrayList<>();
         this.garages = new ArrayList<>();
         this.garageMap = new HashMap<>();
+        this.trafficLights = new ArrayList<>();
 
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {
@@ -229,7 +231,19 @@ public class GameMap {
 
     public boolean demolishRoad(int x, int y) {
         if (!canDemolishRoad(x, y)) return false;
-        tiles[x][y].setType(TileType.EMPTY);
+        Tile tile = tiles[x][y];
+        if (tile.hasTrafficLight()) {
+            trafficLights.remove(tile.getTrafficLight());
+            tile.setTrafficLight(null);
+        }
+        Road road = roads.remove(tile);
+        if (road != null) {
+            for (Direction d : Direction.values()) {
+                Road neighbor = road.getConnection(d);
+                if (neighbor != null) neighbor.getConnections().remove(d.opposite());
+            }
+        }
+        tile.setType(TileType.EMPTY);
         return true;
     }
 
@@ -476,6 +490,59 @@ public class GameMap {
     public int getHeight() {
         return height;
     }
+
+    public boolean isIntersection(int x, int y) {
+        if (!inBounds(x, y)) return false;
+        Road road = roads.get(tiles[x][y]);
+        return road != null && road.isIntersection();
+    }
+
+    public boolean canPlaceTrafficLight(int x, int y) {
+        if (!inBounds(x, y)) return false;
+        Tile tile = tiles[x][y];
+        if (tile.hasTrafficLight()) return false;
+        if (tile.hasStop()) return false;
+        Road road = roads.get(tile);
+        return road != null && road.isIntersection();
+    }
+
+    public boolean placeTrafficLight(int x, int y) {
+        if (!canPlaceTrafficLight(x, y)) return false;
+        Tile tile = tiles[x][y];
+        Road road = roads.get(tile);
+        List<Direction> dirs = new ArrayList<>();
+        for (Direction d : Direction.values()) {
+            if (road.getConnection(d) != null) dirs.add(d);
+        }
+        List<Direction> phases = new ArrayList<>();
+        for (Direction d : dirs) {
+            Direction opp = d.opposite();
+            boolean oppAlready = phases.contains(opp);
+            if (!oppAlready) phases.add(d);
+        }
+        TrafficLight tl = new TrafficLight(tile, phases);
+        tile.setTrafficLight(tl);
+        trafficLights.add(tl);
+        return true;
+    }
+
+    public boolean removeTrafficLight(int x, int y) {
+        if (!inBounds(x, y)) return false;
+        Tile tile = tiles[x][y];
+        TrafficLight tl = tile.getTrafficLight();
+        if (tl == null) return false;
+        tile.setTrafficLight(null);
+        trafficLights.remove(tl);
+        return true;
+    }
+
+    public void updateTrafficLights(float delta) {
+        for (TrafficLight tl : trafficLights) {
+            tl.update(delta);
+        }
+    }
+
+    public List<TrafficLight> getTrafficLights() { return trafficLights; }
 
     public List<City> getCities() {
         return cities;

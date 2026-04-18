@@ -256,10 +256,10 @@ class MapRenderer implements ViewConstants {
             gc.setLineWidth(2.5);
             gc.setLineDashes(6, 4);
 
-            // Draw line segment between consecutive stops only (no wrap-around line)
-            for (int i = 0; i < stops.size() - 1; i++) {
+            // Draw line segment between each consecutive stop pair (circular)
+            for (int i = 0; i < stops.size(); i++) {
                 Stop a = stops.get(i);
-                Stop b = stops.get(i + 1);
+                Stop b = stops.get((i + 1) % stops.size());
                 double ax = a.getTile().getX() * BASE_TILE_SIZE + BASE_TILE_SIZE / 2.0;
                 double ay = a.getTile().getY() * BASE_TILE_SIZE + BASE_TILE_SIZE / 2.0;
                 double bx = b.getTile().getX() * BASE_TILE_SIZE + BASE_TILE_SIZE / 2.0;
@@ -523,9 +523,33 @@ class MapRenderer implements ViewConstants {
             }
         }
 
+        if (tile.hasTrafficLight()) {
+            drawTrafficLight(gc, tile.getTrafficLight(), px, py);
+        }
+
         gc.setLineWidth(1);
         gc.setLineDashes(0);
         gc.setTextAlign(TextAlignment.CENTER);
+    }
+
+    private void drawTrafficLight(GraphicsContext gc, TrafficLight tl, double px, double py) {
+        double T = BASE_TILE_SIZE;
+        Direction greenDir = tl.getCurrentGreenDirection();
+        for (Direction d : tl.getActiveDirections()) {
+            boolean green = (d == greenDir);
+            double cx, cy;
+            switch (d) {
+                case NORTH -> { cx = px + T / 2.0; cy = py + 2; }
+                case SOUTH -> { cx = px + T / 2.0; cy = py + T - 5; }
+                case EAST  -> { cx = px + T - 5;   cy = py + T / 2.0; }
+                case WEST  -> { cx = px + 2;        cy = py + T / 2.0; }
+                default    -> { cx = px; cy = py; }
+            }
+            gc.setFill(Color.rgb(30, 30, 30, 0.85));
+            gc.fillRoundRect(cx - 1, cy - 1, 6, 6, 2, 2);
+            gc.setFill(green ? Color.rgb(0, 220, 0) : Color.rgb(220, 0, 0));
+            gc.fillOval(cx, cy, 4, 4);
+        }
     }
 
     private IndustrialFacility getFacilityForTile(Tile tile) {
@@ -554,4 +578,3 @@ class MapRenderer implements ViewConstants {
             default         -> "📦";
         };
     }
-}

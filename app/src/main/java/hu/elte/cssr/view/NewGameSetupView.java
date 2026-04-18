@@ -58,7 +58,7 @@ public class NewGameSetupView implements ViewConstants {
         );
 
         // ── Capital ───────────────────────────────────────────────────────────
-        Label capHead = sectionLabel("STARTING CAPITAL");
+        Label capHead  = sectionLabel("STARTING CAPITAL");
         Label capValue = new Label("$500,000");
         capValue.setStyle("-fx-font-size: 20; -fx-font-weight: bold; -fx-text-fill: #f0c040;");
         Label capNote  = new Label("Fixed — cannot be changed");
@@ -101,10 +101,10 @@ public class NewGameSetupView implements ViewConstants {
             "-fx-background-radius: 10;"
         );
 
-        VBox.setMargin(sep,     new Insets(2, 0, 4, 0));
-        VBox.setMargin(sizeHead,new Insets(4, 0, 2, 0));
-        VBox.setMargin(capHead, new Insets(6, 0, 2, 0));
-        VBox.setMargin(start,   new Insets(10, 0, 0, 0));
+        VBox.setMargin(sep,      new Insets(2, 0, 4, 0));
+        VBox.setMargin(sizeHead, new Insets(4, 0, 2, 0));
+        VBox.setMargin(capHead,  new Insets(6, 0, 2, 0));
+        VBox.setMargin(start,    new Insets(10, 0, 0, 0));
 
         return card;
     }

@@ -43,6 +43,15 @@ public class GameView implements ViewConstants {
             (tx, ty) -> statusLabel.setText(toolbar.getStatusPrefix() + "   |   Cursor: (" + tx + ", " + ty + ")")
         );
         mapView.setVehicleManager(controller.getVehicleManager());
+        mapView.setTrafficLightConfigOpener(tl -> {
+            TrafficLightConfigDialog dlg = new TrafficLightConfigDialog(tl);
+            dlg.setOnRemove(() -> {
+                controller.removeTrafficLight(tl.getTile().getX(), tl.getTile().getY());
+                mapView.redraw();
+            });
+            javafx.scene.layout.StackPane overlay = dlg.build(() -> hideOverlay(dlg.getOverlay()));
+            showOverlay(overlay);
+        });
         toolbar.setOnToolChanged(() ->
             statusLabel.setText(toolbar.getStatusPrefix() + "   |   Cursor: (0, 0)")
         );
@@ -58,7 +67,7 @@ public class GameView implements ViewConstants {
         sceneRoot = new StackPane(game);
         stage.setMinWidth(1024);
         stage.setMinHeight(640);
-        return new Scene(sceneRoot, 1280, 720);
+        return WindowDecorator.decorate(stage, sceneRoot, "Mini Transport Tycoon — Playing", 1280, 720);
     }
 
     private HBox buildStatusBar() {
