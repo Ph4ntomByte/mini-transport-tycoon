@@ -30,7 +30,7 @@ public class MainMenuView {
         StackPane root = new StackPane();
         root.setStyle("-fx-background-color: #080c18;");
         root.getChildren().add(buildCard());
-        Scene scene = new Scene(root);
+        Scene scene = WindowDecorator.decorate(stage, root, "Mini Transport Tycoon", 1280, 720);
         stage.setMaximized(true);
         return scene;
     }

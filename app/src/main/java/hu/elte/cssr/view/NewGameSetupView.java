@@ -51,6 +51,6 @@ public class NewGameSetupView {
         VBox root = new VBox(16, title, sizeLabel, small, medium, large, capitalLabel, start, back);
         root.setAlignment(Pos.CENTER_LEFT);
         root.setStyle("-fx-padding: 40;");
-        return new Scene(root, 400, 380);
+        return WindowDecorator.decorate(stage, root, "Mini Transport Tycoon — New Game", 800, 600);
     }
 }

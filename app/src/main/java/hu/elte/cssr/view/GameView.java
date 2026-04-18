@@ -68,7 +68,7 @@ public class GameView implements ViewConstants {
         sceneRoot = new StackPane(game);
         stage.setMinWidth(1024);
         stage.setMinHeight(640);
-        return new Scene(sceneRoot, 1280, 720);
+        return WindowDecorator.decorate(stage, sceneRoot, "Mini Transport Tycoon — Playing", 1280, 720);
     }
 
     private HBox buildStatusBar() {
