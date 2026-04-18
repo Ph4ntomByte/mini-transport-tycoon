@@ -578,3 +578,4 @@ class MapRenderer implements ViewConstants {
             default         -> "📦";
         };
     }
+}
