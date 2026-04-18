@@ -35,7 +35,13 @@ public class GameController {
     private ForestManager  forestManager;
     private AnimationTimer gameLoop;
     private long           lastFrameNanos;
-    private boolean        bankruptcyShown = false;
+    private boolean        bankruptcyShown  = false;
+    // Toast throttling — only show one toast per interval to prevent UI flooding
+    private long           lastToastTimeMs  = 0;
+    private static final long TOAST_INTERVAL_MS = 800;
+    // Batch income toasts — accumulate and show total
+    private int            pendingIncomeAmt = 0;
+    private String         pendingIncomeLabel = "";
 
     // ── Navigation ────────────────────────────────────────────────────────────
 
@@ -114,7 +120,10 @@ public class GameController {
                 lastFrameNanos = now;
                 timeManager.update(delta);
                 int ticks = timeManager.consumeReadyTicks();
-                for (int i = 0; i < ticks; i++) updateSimulationTick();
+                // Cap ticks per frame so the UI thread never gets starved
+                int maxTicksPerFrame = 10;
+                for (int i = 0; i < Math.min(ticks, maxTicksPerFrame); i++) updateSimulationTick();
+                if (currentGameView != null) currentGameView.redrawMap();
                 refreshGameHud();
             }
         };
@@ -135,7 +144,6 @@ public class GameController {
         processGoodsTransfers();
         deductMaintenanceCosts(dt);
         checkBankruptcy();
-        if (currentGameView != null) currentGameView.redrawMap();
     }
 
     // ── Maintenance ───────────────────────────────────────────────────────────
@@ -240,9 +248,8 @@ public class GameController {
 
                         int income = deliver * 500;
                         economy.addIncome(income);
-                        if (currentGameView != null)
-                            currentGameView.showToast(deliver + " " + g.name()
-                                + " delivered  +$" + String.format("%,d", income), true);
+                        pendingIncomeAmt += income;
+                        pendingIncomeLabel = deliver + " " + g.name() + " delivered";
                         refreshGameHud();
                     }
                 }
@@ -285,12 +292,22 @@ public class GameController {
     // ── HUD ───────────────────────────────────────────────────────────────────
 
     private void refreshGameHud() {
-        if (currentGameView != null && timeManager != null) {
-            currentGameView.updateTopBar(
-                "Capital: $" + String.format("%,.0f", economy.getCapital()),
-                timeManager.getSpeedText(),
-                timeManager.getTimeText()
-            );
+        if (currentGameView == null || timeManager == null) return;
+        currentGameView.updateTopBar(
+            "Capital: $" + String.format("%,.0f", economy.getCapital()),
+            timeManager.getSpeedText(),
+            timeManager.getTimeText()
+        );
+        // Flush batched income toast, throttled
+        if (pendingIncomeAmt > 0) {
+            long now = System.currentTimeMillis();
+            if (now - lastToastTimeMs >= TOAST_INTERVAL_MS) {
+                currentGameView.showToast(pendingIncomeLabel + "  +$"
+                    + String.format("%,d", pendingIncomeAmt), true);
+                pendingIncomeAmt = 0;
+                pendingIncomeLabel = "";
+                lastToastTimeMs = now;
+            }
         }
     }
 

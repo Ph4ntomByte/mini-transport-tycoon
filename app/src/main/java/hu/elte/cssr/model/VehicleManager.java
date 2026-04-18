@@ -53,16 +53,7 @@ public class VehicleManager {
 
             // Skip movement update while mid-turn (renderer controls this)
             if (!turningVehicles.contains(vehicle.getId())) {
-                int cargoBefore = vehicle.getCargo();
                 vehicle.update(deltaTime, this);
-                int cargoAfter = vehicle.getCargo();
-                if (cargoAfter > cargoBefore) {
-                    String g = vehicle.getAcceptedGoods() != null ? vehicle.getAcceptedGoods().name() : "Goods";
-                    toast(g + " loaded (" + cargoAfter + ")", false);
-                } else if (cargoAfter < cargoBefore && cargoBefore > 0) {
-                    String g = vehicle.getAcceptedGoods() != null ? vehicle.getAcceptedGoods().name() : "Goods";
-                    toast(g + " delivered (" + cargoBefore + ")", true);
-                }
             }
 
             // At end of path AND vehicle has fully settled on its tile (moveProgress < 0.05)

@@ -96,30 +96,44 @@ public class GameView implements ViewConstants {
         sceneRoot.getChildren().remove(overlay);
     }
 
+    // Single reusable toast label — update in place rather than adding new nodes
+    private Label  activeToast;
+    private javafx.animation.Timeline toastTimeline;
+
     public void showToast(String text, boolean isIncome) {
         if (sceneRoot == null) return;
-        Label toast = new Label(text);
-        toast.setStyle(
+
+        // Cancel any running hide timer
+        if (toastTimeline != null) toastTimeline.stop();
+
+        if (activeToast == null) {
+            activeToast = new Label();
+            StackPane.setAlignment(activeToast, Pos.BOTTOM_CENTER);
+            StackPane.setMargin(activeToast, new Insets(0, 0, 80, 0));
+            activeToast.setOpacity(0);
+            sceneRoot.getChildren().add(activeToast);
+        }
+
+        activeToast.setText(text);
+        activeToast.setStyle(
             "-fx-background-color: " + (isIncome ? "#1a4a2a" : "#4a1a1a") + ";" +
             "-fx-text-fill: " + (isIncome ? "#60ff90" : "#ff6060") + ";" +
             "-fx-font-size: 15; -fx-font-weight: bold;" +
-            "-fx-padding: 8 18 8 18;" +
-            "-fx-background-radius: 6;" +
+            "-fx-padding: 8 18 8 18; -fx-background-radius: 6;" +
             "-fx-border-color: " + (isIncome ? "#27ae60" : "#e05050") + ";" +
             "-fx-border-radius: 6; -fx-border-width: 1.5;"
         );
-        StackPane.setAlignment(toast, Pos.BOTTOM_CENTER);
-        StackPane.setMargin(toast, new Insets(0, 0, 80, 0));
-        sceneRoot.getChildren().add(toast);
-        TranslateTransition slide = new TranslateTransition(Duration.millis(200), toast);
-        slide.setFromY(20); slide.setToY(0);
-        FadeTransition fadeIn = new FadeTransition(Duration.millis(150), toast);
-        fadeIn.setFromValue(0); fadeIn.setToValue(1);
-        FadeTransition fadeOut = new FadeTransition(Duration.millis(400), toast);
-        fadeOut.setFromValue(1); fadeOut.setToValue(0);
-        fadeOut.setDelay(Duration.millis(900));
-        fadeOut.setOnFinished(e -> sceneRoot.getChildren().remove(toast));
-        new ParallelTransition(slide, fadeIn).play();
-        fadeOut.play();
+        activeToast.setOpacity(1);
+
+        // Auto-hide after 1.2s
+        toastTimeline = new javafx.animation.Timeline(
+            new javafx.animation.KeyFrame(Duration.millis(1200),
+                e -> {
+                    FadeTransition ft = new FadeTransition(Duration.millis(300), activeToast);
+                    ft.setFromValue(1); ft.setToValue(0);
+                    ft.play();
+                })
+        );
+        toastTimeline.play();
     }
 }
