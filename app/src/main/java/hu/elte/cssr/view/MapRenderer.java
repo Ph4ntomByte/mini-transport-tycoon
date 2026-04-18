@@ -36,6 +36,7 @@ class MapRenderer implements ViewConstants {
         }
         drawCityBlocks(gc);
         drawFacilityBlocks(gc);
+        drawRoutes(gc);
         for (int x = 0; x < gameMap.getWidth(); x++) {
             for (int y = 0; y < gameMap.getHeight(); y++) {
                 Tile   tile = gameMap.getTile(x, y);
@@ -234,6 +235,69 @@ class MapRenderer implements ViewConstants {
         gc.setLineDashes(0); gc.setLineWidth(1);
     }
 
+
+    private static final javafx.scene.paint.Color[] ROUTE_COLORS = {
+        javafx.scene.paint.Color.rgb(255, 100, 100, 0.85),
+        javafx.scene.paint.Color.rgb(100, 180, 255, 0.85),
+        javafx.scene.paint.Color.rgb(100, 255, 130, 0.85),
+        javafx.scene.paint.Color.rgb(255, 210, 60,  0.85),
+        javafx.scene.paint.Color.rgb(220, 100, 255, 0.85),
+    };
+
+    private void drawRoutes(GraphicsContext gc) {
+        java.util.List<Route> routes = gameMap.getRoutes();
+        for (int ri = 0; ri < routes.size(); ri++) {
+            Route route = routes.get(ri);
+            java.util.List<Stop> stops = route.getStops();
+            if (stops.size() < 2) continue;
+
+            javafx.scene.paint.Color col = ROUTE_COLORS[ri % ROUTE_COLORS.length];
+            gc.setStroke(col);
+            gc.setLineWidth(2.5);
+            gc.setLineDashes(6, 4);
+
+            // Draw line segment between each consecutive stop pair (circular)
+            for (int i = 0; i < stops.size(); i++) {
+                Stop a = stops.get(i);
+                Stop b = stops.get((i + 1) % stops.size());
+                double ax = a.getTile().getX() * BASE_TILE_SIZE + BASE_TILE_SIZE / 2.0;
+                double ay = a.getTile().getY() * BASE_TILE_SIZE + BASE_TILE_SIZE / 2.0;
+                double bx = b.getTile().getX() * BASE_TILE_SIZE + BASE_TILE_SIZE / 2.0;
+                double by = b.getTile().getY() * BASE_TILE_SIZE + BASE_TILE_SIZE / 2.0;
+                gc.strokeLine(ax, ay, bx, by);
+
+                // Direction arrow at midpoint
+                double mx = (ax + bx) / 2.0, my = (ay + by) / 2.0;
+                double angle = Math.atan2(by - ay, bx - ax);
+                double aw = 6;
+                gc.setLineDashes(0);
+                gc.setFill(col);
+                gc.save();
+                gc.translate(mx, my);
+                gc.rotate(Math.toDegrees(angle));
+                gc.fillPolygon(new double[]{aw, -aw/2, -aw/2},
+                               new double[]{0,  aw/2,  -aw/2}, 3);
+                gc.restore();
+                gc.setLineDashes(6, 4);
+            }
+
+            // Small coloured dot on each stop
+            gc.setLineDashes(0);
+            gc.setFill(col);
+            for (Stop s : stops) {
+                double sx = s.getTile().getX() * BASE_TILE_SIZE + BASE_TILE_SIZE / 2.0;
+                double sy = s.getTile().getY() * BASE_TILE_SIZE + BASE_TILE_SIZE / 2.0;
+                gc.fillOval(sx - 4, sy - 4, 8, 8);
+                gc.setStroke(javafx.scene.paint.Color.rgb(0,0,0,0.5));
+                gc.setLineWidth(1);
+                gc.strokeOval(sx - 4, sy - 4, 8, 8);
+            }
+
+            gc.setLineWidth(1);
+            gc.setLineDashes(0);
+        }
+    }
+
     private void drawCityBlocks(GraphicsContext gc) {
         boolean[][] visited = new boolean[gameMap.getWidth()][gameMap.getHeight()];
         for (int x = 0; x < gameMap.getWidth(); x++) {
@@ -267,6 +331,25 @@ class MapRenderer implements ViewConstants {
                 }
                 gc.setStroke(Color.rgb(120, 160, 255, 0.6)); gc.setLineWidth(1.5);
                 gc.strokeRect(px + 0.5, py + 0.5, bw - 1, bh - 1); gc.setLineWidth(1);
+
+                // City name label
+                City cityBlock = getCityForTile(gameMap.getTile(x, y));
+                if (cityBlock != null) {
+                    gc.setFill(Color.rgb(0, 0, 0, 0.55));
+                    gc.fillRoundRect(px + 2, py + bh - 14, bw - 4, 13, 3, 3);
+                    gc.setFill(Color.rgb(180, 210, 255));
+                    gc.setFont(Font.font("SansSerif", FontWeight.BOLD, 8));
+                    gc.setTextAlign(TextAlignment.CENTER);
+                    String cityName = cityBlock.getName();
+                    gc.fillText(cityName.length() > 10 ? cityName.substring(0, 9) + "…" : cityName,
+                                px + bw / 2.0, py + bh - 4);
+                    // Internal road indicator — cross through city
+                    gc.setStroke(Color.rgb(150, 180, 255, 0.25));
+                    gc.setLineWidth(2);
+                    gc.strokeLine(px, py + bh / 2.0, px + bw, py + bh / 2.0);
+                    gc.strokeLine(px + bw / 2.0, py, px + bw / 2.0, py + bh);
+                    gc.setLineWidth(1);
+                }
             }
         }
     }
@@ -297,31 +380,156 @@ class MapRenderer implements ViewConstants {
                 gc.fillRect(px + bw * 0.68, py + bh * 0.48, 5, 5); gc.fillRect(px + bw * 0.78, py + bh * 0.48, 5, 5);
                 gc.setStroke(Color.rgb(180, 130, 60, 0.7)); gc.setLineWidth(1.5);
                 gc.strokeRect(px + 0.5, py + 0.5, bw - 1, bh - 1); gc.setLineWidth(1);
+
+                // Draw facility name + goods icon so user always knows what this building is
+                IndustrialFacility fac = getFacilityForTile(gameMap.getTile(x, y));
+                if (fac != null) {
+                    String icon = goodsEmoji(fac.getProduces());
+                    String shortName = shortFacilityName(fac.getName());
+                    gc.setFill(Color.rgb(0, 0, 0, 0.55));
+                    gc.fillRoundRect(px + 2, py + bh - 14, bw - 4, 13, 3, 3);
+                    gc.setFill(Color.rgb(255, 220, 120));
+                    gc.setFont(Font.font("SansSerif", FontWeight.BOLD, 8));
+                    gc.setTextAlign(TextAlignment.CENTER);
+                    gc.fillText(icon + " " + shortName, px + bw / 2.0, py + bh - 4);
+                    // Stock bar along the top
+                    double stockRatio = fac.getMaxStock() > 0 ? (double) fac.getStock() / fac.getMaxStock() : 0;
+                    Color barColor = stockRatio > 0.7 ? Color.rgb(255, 80, 80) : stockRatio > 0.3 ? Color.rgb(255, 180, 30) : Color.rgb(80, 200, 80);
+                    gc.setFill(Color.rgb(0, 0, 0, 0.3));
+                    gc.fillRect(px + 2, py + 2, bw - 4, 4);
+                    gc.setFill(barColor);
+                    gc.fillRect(px + 2, py + 2, (bw - 4) * stockRatio, 4);
+                }
             }
         }
     }
 
+    private String shortFacilityName(String name) {
+        if (name == null) return "?";
+        return switch (name) {
+            case "Coal Mine"   -> "COAL";
+            case "Iron Mine"   -> "IRON";
+            case "Steel Works" -> "STEEL";
+            default            -> name.length() > 6 ? name.substring(0, 6).toUpperCase() : name.toUpperCase();
+        };
+    }
+
     private void drawOverlays(GraphicsContext gc, Tile tile, double px, double py) {
+        double T  = BASE_TILE_SIZE;
+        double cx = px + T / 2.0;
+
+        // Pending stop highlight (route building)
         for (Stop ps : pendingStops) {
             if (ps.getTile() == tile) {
                 gc.setFill(Color.rgb(100, 200, 255, 0.35));
-                gc.fillRect(px, py, BASE_TILE_SIZE, BASE_TILE_SIZE);
+                gc.fillRect(px, py, T, T);
                 gc.setStroke(Color.rgb(100, 200, 255, 0.9));
                 gc.setLineWidth(2);
-                gc.strokeRect(px + 1, py + 1, BASE_TILE_SIZE - 2, BASE_TILE_SIZE - 2);
+                gc.strokeRect(px + 1, py + 1, T - 2, T - 2);
                 gc.setLineWidth(1);
             }
         }
+
+        // Stop sign + context label + goods waiting
         if (tile.hasStop() && tile.getType() == TileType.ROAD) {
-            double T = BASE_TILE_SIZE, cx = px + T / 2.0;
-            gc.setFill(Color.rgb(0, 80, 200, 0.9)); gc.fillRoundRect(cx - 7, py + 3, 14, 10, 3, 3);
-            gc.setFill(Color.WHITE); gc.setFont(Font.font("SansSerif", FontWeight.BOLD, 7)); gc.fillText("STOP", cx, py + 11);
-            gc.setFill(Color.rgb(80, 80, 85)); gc.fillRect(cx - 1, py + 13, 2, T - 16);
+            // Blue stop sign post
+            gc.setFill(Color.rgb(0, 80, 200, 0.9));
+            gc.fillRoundRect(cx - 7, py + 3, 14, 10, 3, 3);
+            gc.setFill(Color.WHITE);
+            gc.setFont(Font.font("SansSerif", FontWeight.BOLD, 7));
+            gc.fillText("STOP", cx, py + 11);
+            gc.setFill(Color.rgb(80, 80, 85));
+            gc.fillRect(cx - 1, py + 13, 2, T - 16);
+
+            Stop stop = gameMap.getStopAt(tile.getX(), tile.getY());
+            if (stop != null) {
+                // Use GameMap.getStopName for consistent naming
+                String stopName = gameMap.getStopName(tile.getX(), tile.getY());
+                boolean isDefaultName = stopName.startsWith("Stop (");
+                if (!isDefaultName) {
+                    // Pick icon based on adjacent type
+                    String ctxIcon = "🏙";
+                    int stx = tile.getX(), sty = tile.getY();
+                    outer:
+                    for (int[] d2 : new int[][]{{0,1},{0,-1},{1,0},{-1,0}}) {
+                        if (!gameMap.inBounds(stx+d2[0], sty+d2[1])) continue;
+                        Tile nb2 = gameMap.getTile(stx+d2[0], sty+d2[1]);
+                        if (nb2.getType() == TileType.FACILITY) {
+                            IndustrialFacility ff = getFacilityForTile(nb2);
+                            if (ff != null) { ctxIcon = goodsEmoji(ff.getProduces()); break outer; }
+                        }
+                    }
+                    String label = stopName.length() > 8 ? stopName.substring(0, 7) + "…" : stopName;
+                    gc.setFill(Color.rgb(0, 0, 0, 0.6));
+                    gc.fillRoundRect(px, py + T - 12, T, 11, 2, 2);
+                    gc.setFill(Color.rgb(200, 240, 255));
+                    gc.setFont(Font.font("SansSerif", FontWeight.BOLD, 7));
+                    gc.fillText(ctxIcon + " " + label, cx, py + T - 3);
+                }
+
+                // Goods waiting badge
+                int topAmt = 0; GoodsType topGoods = null;
+                for (GoodsType g : GoodsType.values()) {
+                    int amt = stop.getWaitingGoods(g);
+                    if (amt > topAmt) { topAmt = amt; topGoods = g; }
+                }
+                if (topAmt > 0 && topGoods != null) {
+                    gc.setFill(Color.rgb(255, 220, 60, 0.95));
+                    gc.fillRoundRect(px + T - 14, py + 2, 13, 11, 3, 3);
+                    gc.setFill(Color.rgb(20, 20, 20));
+                    gc.setFont(Font.font("SansSerif", FontWeight.BOLD, 8));
+                    gc.fillText(goodsEmoji(topGoods), px + T - 7, py + 11);
+                }
+            }
         }
+
+        // Facility production indicator — pulsing dot when stock > 0
+        if (tile.getType() == TileType.FACILITY) {
+            IndustrialFacility fac = getFacilityForTile(tile);
+            if (fac != null && fac.getStock() > 0) {
+                double fillRatio = (double) fac.getStock() / fac.getMaxStock();
+                Color dotColor = fillRatio > 0.7
+                    ? Color.rgb(255, 80, 80, 0.9)
+                    : fillRatio > 0.3
+                    ? Color.rgb(255, 180, 30, 0.9)
+                    : Color.rgb(80, 220, 80, 0.9);
+                gc.setFill(dotColor);
+                gc.fillOval(px + T - 8, py + 2, 6, 6);
+                gc.setStroke(Color.rgb(0, 0, 0, 0.4));
+                gc.setLineWidth(0.8);
+                gc.strokeOval(px + T - 8, py + 2, 6, 6);
+                gc.setLineWidth(1);
+            }
+        }
+
+        // City demand indicator — show highest demand good
+        if (tile.getType() == TileType.CITY) {
+            City city = getCityForTile(tile);
+            if (city != null) {
+                int maxDemand = 0;
+                GoodsType topDemand = null;
+                for (GoodsType g : GoodsType.values()) {
+                    int d = city.getDemand(g);
+                    if (d > maxDemand) { maxDemand = d; topDemand = g; }
+                }
+                if (topDemand != null && maxDemand > 40) {
+                    gc.setFill(Color.rgb(255, 100, 100, 0.85));
+                    gc.fillRoundRect(px + 1, py + 1, 12, 10, 2, 2);
+                    gc.setFill(Color.WHITE);
+                    gc.setFont(Font.font("SansSerif", FontWeight.BOLD, 6));
+                    gc.setTextAlign(TextAlignment.CENTER);
+                    gc.fillText(goodsEmoji(topDemand), px + 7, py + 9);
+                }
+            }
+        }
+
         if (tile.hasTrafficLight()) {
             drawTrafficLight(gc, tile.getTrafficLight(), px, py);
         }
-        gc.setLineWidth(1); gc.setLineDashes(0);
+
+        gc.setLineWidth(1);
+        gc.setLineDashes(0);
+        gc.setTextAlign(TextAlignment.CENTER);
     }
 
     private void drawTrafficLight(GraphicsContext gc, TrafficLight tl, double px, double py) {
@@ -341,21 +549,33 @@ class MapRenderer implements ViewConstants {
             gc.fillRoundRect(cx - 1, cy - 1, 6, 6, 2, 2);
             gc.setFill(green ? Color.rgb(0, 220, 0) : Color.rgb(220, 0, 0));
             gc.fillOval(cx, cy, 4, 4);
-            Direction opp = d.opposite();
-            if (tl.getActiveDirections().contains(opp)) {
-                double ox, oy;
-                switch (opp) {
-                    case NORTH -> { ox = px + T / 2.0; oy = py + 2; }
-                    case SOUTH -> { ox = px + T / 2.0; oy = py + T - 5; }
-                    case EAST  -> { ox = px + T - 5;   oy = py + T / 2.0; }
-                    case WEST  -> { ox = px + 2;        oy = py + T / 2.0; }
-                    default    -> { ox = px; oy = py; }
-                }
-                gc.setFill(Color.rgb(30, 30, 30, 0.85));
-                gc.fillRoundRect(ox - 1, oy - 1, 6, 6, 2, 2);
-                gc.setFill(green ? Color.rgb(0, 220, 0) : Color.rgb(220, 0, 0));
-                gc.fillOval(ox, oy, 4, 4);
-            }
         }
+    }
+
+    private IndustrialFacility getFacilityForTile(Tile tile) {
+        for (IndustrialFacility f : gameMap.getFacilities()) {
+            if (f.getOccupiedTiles().contains(tile)) return f;
+        }
+        return null;
+    }
+
+    private City getCityForTile(Tile tile) {
+        for (City c : gameMap.getCities()) {
+            if (c.getOccupiedTiles().contains(tile)) return c;
+        }
+        return null;
+    }
+
+    private String goodsEmoji(GoodsType g) {
+        if (g == null) return "?";
+        return switch (g) {
+            case IRON_ORE   -> "⛏";
+            case COAL       -> "🪨";
+            case WOOD       -> "🪵";
+            case STEEL      -> "⚙";
+            case PAPER      -> "📄";
+            case PASSENGERS -> "🧑";
+            default         -> "📦";
+        };
     }
 }

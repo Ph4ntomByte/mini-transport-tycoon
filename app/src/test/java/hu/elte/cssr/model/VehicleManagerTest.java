@@ -42,19 +42,17 @@ class VehicleManagerTest {
     void turningVehicleSkipsUpdate() {
         GameMap map = new GameMap(20, 20);
         for (int x = 5; x <= 9; x++) map.buildRoad(x, 5);
-        map.placeStop(5, 5);
-        map.placeStop(9, 5);
-        Stop s1 = map.getStopAt(5, 5);
-        Stop s2 = map.getStopAt(9, 5);
+        Stop s1 = map.buildStop(5, 5);
+        Stop s2 = map.buildStop(9, 5);
         Route route = map.createRoute(List.of(s1, s2));
-
+ 
         MiniBus bus = new MiniBus();
         bus.setCurrentTile(s1.getTile());
         bus.setCurrentTargetStop(s2);
         bus.setPath(map.findPath(s1.getTile(), s2.getTile()));
         route.assignVehicle(bus);
         vm.addVehicle(bus);
-
+ 
         vm.setTurning(bus.getId(), true);
         float progressBefore = bus.getMoveProgress();
         vm.updateAll(1.0f, map);
