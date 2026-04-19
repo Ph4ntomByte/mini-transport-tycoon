@@ -234,7 +234,7 @@ public class GameController {
         float dt = TimeManager.TICK_DURATION_SECONDS;
 
         for (City c : gameMap.getCities()) {
-            c.update(dt);
+            c.update(dt, gameMap);
         }
 
         for (IndustrialFacility f : gameMap.getFacilities()) {

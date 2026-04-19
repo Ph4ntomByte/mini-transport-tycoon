@@ -24,6 +24,9 @@ public class City implements java.io.Serializable {
     private int size;
     private int deliveryCount;
     private float demandTimer;
+    private float growthProgress = 0f;
+    private float growthRate = 0.01f;
+    private int maxSize = 50;
     private final Random random;
 
     public City(String name, int initialPopulation) {
@@ -46,13 +49,20 @@ public class City implements java.io.Serializable {
         }
     }
 
-    public void update(float deltaTime) {
+    public void update(float deltaTime, GameMap gameMap) {
         demandTimer += deltaTime;
 
         // ✅ FIXED: no time loss, works correctly at 2x / 4x / lag
         while (demandTimer >= DEMAND_UPDATE_INTERVAL) {
             demandTimer -= DEMAND_UPDATE_INTERVAL;
             updateDemand();
+        }
+
+        // Growth progression
+        growthProgress += growthRate * deltaTime;
+        if (growthProgress >= 1.0f) {
+            grow(gameMap);
+            growthProgress = 0f;
         }
     }
 
@@ -73,11 +83,108 @@ public class City implements java.io.Serializable {
         deliveryCount++;
         int current = demand.getOrDefault(type, 0);
         demand.put(type, Math.max(0, current - amount));
+        
+        // Growth boost from deliveries
+        growthRate += amount * 0.0005f;
+        if (type == GoodsType.PASSENGERS) {
+            growthRate += amount * 0.001f;
+        }
+        growthRate = Math.min(growthRate, 0.05f);
     }
 
     public void grow() {
         size++;
         population += 100;
+    }
+
+    private void grow(GameMap gameMap) {
+        // Stop if city is at max size
+        if (size >= maxSize) {
+            return;
+        }
+
+        // Find adjacent tiles
+        List<Tile> adjacentTiles = new ArrayList<>();
+        for (Tile cityTile : occupiedTiles) {
+            int x = cityTile.getX();
+            int y = cityTile.getY();
+            
+            // Check 4-directional neighbors
+            int[][] directions = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
+            for (int[] dir : directions) {
+                int nx = x + dir[0];
+                int ny = y + dir[1];
+                
+                if (!gameMap.inBounds(nx, ny)) continue;
+                
+                Tile neighbor = gameMap.getTile(nx, ny);
+                if (neighbor == null) continue;
+                
+                // Check if tile is valid for expansion
+                TileType tileType = neighbor.getType();
+                if (tileType == TileType.WATER || tileType == TileType.CITY || 
+                    tileType == TileType.FACILITY || tileType == TileType.GARAGE) {
+                    continue;
+                }
+                
+                // Skip if it has a stop
+                if (neighbor.hasStop()) {
+                    continue;
+                }
+                
+                // Skip if it's a player-built road
+                if (tileType == TileType.ROAD) {
+                    continue;
+                }
+                
+                if (!adjacentTiles.contains(neighbor)) {
+                    adjacentTiles.add(neighbor);
+                }
+            }
+        }
+        
+        // No valid tiles to expand to
+        if (adjacentTiles.isEmpty()) {
+            return;
+        }
+        
+        // Pick one random tile
+        Tile expandTile = adjacentTiles.get(random.nextInt(adjacentTiles.size()));
+        
+        // Convert to city
+        expandTile.setType(TileType.CITY);
+        occupiedTiles.add(expandTile);
+        grow();
+        
+        // Simple road continuity: add internal road between cities if possible
+        int expandX = expandTile.getX();
+        int expandY = expandTile.getY();
+        
+        for (Tile cityTile : occupiedTiles) {
+            if (cityTile == expandTile) continue;
+            
+            int cityX = cityTile.getX();
+            int cityY = cityTile.getY();
+            
+            // Check if adjacent (Manhattan distance = 1)
+            if ((Math.abs(cityX - expandX) == 1 && cityY == expandY) ||
+                (Math.abs(cityY - expandY) == 1 && cityX == expandX)) {
+                
+                // Find the tile between them
+                int midX = (cityX + expandX) / 2;
+                int midY = (cityY + expandY) / 2;
+                
+                if (gameMap.inBounds(midX, midY)) {
+                    Tile midTile = gameMap.getTile(midX, midY);
+                    if (midTile != null && midTile.getType() != TileType.ROAD && 
+                        !occupiedTiles.contains(midTile) && !midTile.hasStop()) {
+                        midTile.setType(TileType.ROAD);
+                        internalRoads.add(midTile);
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     public boolean canExpandTo(Tile tile) {
@@ -92,6 +199,14 @@ public class City implements java.io.Serializable {
             occupiedTiles.add(tile);
             grow();
         }
+    }
+
+    public float getGrowthProgress() {
+        return growthProgress;
+    }
+
+    public float getCurrentGrowthRate() {
+        return growthRate;
     }
 
     public float getGrowthRate() {
