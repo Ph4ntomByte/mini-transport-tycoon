@@ -133,7 +133,8 @@ jacocoTestReport.doLast {
     println "║  Lines         ${bar(covLine,   totalLine)}  ${pct(covLine,   totalLine).padLeft(6)}  ║"
     println "║  Methods       ${bar(covMethod, totalMethod)}  ${pct(covMethod, totalMethod).padLeft(6)}  ║"
     println '╚══════════════════════════════════════════════════════════╝'
-    println "  HTML → build/reports/jacoco/test/html/index.html"
+    println "  HTML → app/build/reports/jacoco/test/html/index.html"
+    println "Methods : ${pct(covMethod, totalMethod)}"
     println ''
 }
 
