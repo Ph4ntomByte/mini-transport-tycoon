@@ -1,5 +1,7 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 public enum BridgeType {
     WOODEN("Wooden Bridge", 2_000, 3, 0.6f),
     STONE ("Stone Bridge",  6_000, 6, 1.0f),

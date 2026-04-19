@@ -1,12 +1,14 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
-public class City {
+public class City implements java.io.Serializable {
     private static int nextId = 1;
     private static final float DEMAND_UPDATE_INTERVAL = 10.0f;
     private static final int DEMAND_CHANGE_AMOUNT = 5;

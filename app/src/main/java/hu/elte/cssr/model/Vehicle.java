@@ -1,5 +1,7 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 import java.util.List;
 
 public abstract class Vehicle {
@@ -20,6 +22,9 @@ public abstract class Vehicle {
     protected float moveProgress;
     protected Stop currentTargetStop;
     protected Direction travelDirection;
+    private java.util.function.BiConsumer<GoodsType,Integer> onDeliveryCallback;
+
+    public void setOnDeliveryCallback(java.util.function.BiConsumer<GoodsType,Integer> cb) { this.onDeliveryCallback = cb; }
 
     protected Vehicle(float speed, int capacity, float maintenanceCost, GoodsType acceptedGoods) {
         this.id = nextId++;
@@ -61,14 +66,19 @@ public abstract class Vehicle {
                 break;
             }
         }
-
         if (moveProgress > 1.0f) moveProgress = 1.0f;
     }
 
     private void handleStopArrival() {
         if (currentTargetStop != null) {
+            boolean hadCargo = cargo > 0;
             unloadCargo(currentTargetStop);
-            loadCargo(currentTargetStop);
+            // If we just delivered goods and this is a delivery-only stop, don't reload
+            // This prevents a truck from picking up its own delivery before it reaches the facility
+            boolean isDeliveryOnly = !currentTargetStop.isLoadingAllowed();
+            if (!(hadCargo && isDeliveryOnly)) {
+                loadCargo(currentTargetStop);
+            }
         }
         advanceToNextStop();
     }
@@ -91,10 +101,13 @@ public abstract class Vehicle {
         cargo += loaded;
     }
 
-    public void unloadCargo(Stop stop) {
-        if (cargo <= 0) return;
+    public int unloadCargo(Stop stop) {
+        if (cargo <= 0) return 0;
+        int amount = cargo;
         stop.loadGoods(acceptedGoods, cargo);
         cargo = 0;
+        if (onDeliveryCallback != null) onDeliveryCallback.accept(acceptedGoods, amount);
+        return amount;
     }
 
     public void setPath(List<Tile> path) {

@@ -1,9 +1,11 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 import java.util.ArrayList;
 import java.util.List;
 
-public class Route {
+public class Route implements java.io.Serializable {
     private final List<Stop> stops;
     private Vehicle assignedVehicle;
 

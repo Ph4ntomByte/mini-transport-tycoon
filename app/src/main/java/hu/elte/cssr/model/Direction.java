@@ -1,5 +1,7 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 public enum Direction {
     NORTH(0, -1),
     SOUTH(0, 1),

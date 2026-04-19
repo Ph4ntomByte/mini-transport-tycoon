@@ -1,12 +1,18 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 import java.util.ArrayList;
 import java.util.List;
 
-public class VehicleManager {
+public class VehicleManager implements java.io.Serializable {
     private final List<Vehicle> vehicles;
 
     private final java.util.Set<Integer> turningVehicles = new java.util.HashSet<>();
+    private java.util.function.BiConsumer<String,Boolean> toastCallback;
+
+    public void setToastCallback(java.util.function.BiConsumer<String,Boolean> cb) { this.toastCallback = cb; }
+    private void toast(String msg, boolean income) { if (toastCallback != null) toastCallback.accept(msg, income); }
 
     public VehicleManager() {
         this.vehicles = new ArrayList<>();
@@ -75,6 +81,7 @@ public class VehicleManager {
             }
         }
     }
+
 
     public List<Vehicle> getVehiclesOnTile(Tile tile) {
         List<Vehicle> result = new ArrayList<>();

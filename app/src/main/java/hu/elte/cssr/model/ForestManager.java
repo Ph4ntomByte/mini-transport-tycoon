@@ -1,10 +1,12 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-public class ForestManager {
+public class ForestManager implements java.io.Serializable {
 
     public static final int MAX_TREES = 4;
     public static final int ROAD_CLEAR_EXTRA_COST = 3_000;
