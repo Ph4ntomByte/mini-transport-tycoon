@@ -48,6 +48,16 @@ public class VehicleManager implements Serializable {
         if (vehicle.getHomeGarage() != null) {
             vehicle.getHomeGarage().removeVehicle(vehicle);
         }
+
+        if (vehicle.getCurrentRoute() != null) {
+            Route route = vehicle.getCurrentRoute();
+            if (route.getAssignedVehicle() == vehicle) {
+                route.assignVehicle(null);
+            }
+            vehicle.setCurrentRoute(null);
+        }
+
+        vehicle.setCurrentTile(null);
     }
 
     public List<Vehicle> getVehicles() {
@@ -126,6 +136,7 @@ public class VehicleManager implements Serializable {
         List<Vehicle> result = new ArrayList<>();
 
         for (Vehicle v : vehicles) {
+            if (v.getCurrentTile() == null) continue;
             if (v.getCurrentTile() == tile) {
                 result.add(v);
             }

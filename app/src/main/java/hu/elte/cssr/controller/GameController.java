@@ -692,8 +692,7 @@ public class GameController {
 
     Vehicle v = route.getAssignedVehicle();
     if (v != null) {
-        route.assignVehicle(null);
-        v.setCurrentRoute(null);
+        vehicleManager.removeVehicle(v);
 
         if (currentGameView != null) {
             currentGameView.refreshRightPanel();
@@ -706,21 +705,6 @@ public class GameController {
 public boolean sellVehicle(Vehicle vehicle) {
     if (vehicle == null) return false;
 
-    // 🔥 detach from route safely
-    if (vehicle.getCurrentRoute() != null) {
-        Route route = vehicle.getCurrentRoute();
-        if (route.getAssignedVehicle() == vehicle) {
-            route.assignVehicle(null);
-        }
-        vehicle.setCurrentRoute(null);
-    }
-
-    // 🔥 remove from garage
-    if (vehicle.getHomeGarage() != null) {
-        vehicle.getHomeGarage().removeVehicle(vehicle);
-    }
-
-    // 🔥 remove from manager
     vehicleManager.removeVehicle(vehicle);
 
     // 🔥 consistent refund
