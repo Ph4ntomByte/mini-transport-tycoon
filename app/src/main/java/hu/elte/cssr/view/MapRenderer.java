@@ -36,7 +36,7 @@ class MapRenderer implements ViewConstants {
         }
         drawCityBlocks(gc);
         drawFacilityBlocks(gc);
-        drawRoutes(gc);
+        // drawRoutes(gc);  // Route visualization removed
         for (int x = 0; x < gameMap.getWidth(); x++) {
             for (int y = 0; y < gameMap.getHeight(); y++) {
                 Tile   tile = gameMap.getTile(x, y);

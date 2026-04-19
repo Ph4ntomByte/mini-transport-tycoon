@@ -26,9 +26,9 @@ public class CityManager implements java.io.Serializable {
         return cities;
     }
 
-    public void updateAll(float deltaTime) {
+    public void updateAll(float deltaTime, GameMap gameMap) {
         for (City city : cities) {
-            city.update(deltaTime);
+            city.update(deltaTime, gameMap);
         }
     }
 

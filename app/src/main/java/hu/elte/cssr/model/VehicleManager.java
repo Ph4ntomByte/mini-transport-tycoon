@@ -1,18 +1,25 @@
 package hu.elte.cssr.model;
 
 import java.io.Serializable;
-
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
-public class VehicleManager implements java.io.Serializable {
+public class VehicleManager implements Serializable {
+
     private final List<Vehicle> vehicles;
 
-    private final java.util.Set<Integer> turningVehicles = new java.util.HashSet<>();
+    private final Set<Integer> turningVehicles = new HashSet<>();
     private java.util.function.BiConsumer<String,Boolean> toastCallback;
 
-    public void setToastCallback(java.util.function.BiConsumer<String,Boolean> cb) { this.toastCallback = cb; }
-    private void toast(String msg, boolean income) { if (toastCallback != null) toastCallback.accept(msg, income); }
+    public void setToastCallback(java.util.function.BiConsumer<String,Boolean> cb) {
+        this.toastCallback = cb;
+    }
+
+    private void toast(String msg, boolean income) {
+        if (toastCallback != null) toastCallback.accept(msg, income);
+    }
 
     public VehicleManager() {
         this.vehicles = new ArrayList<>();
@@ -20,7 +27,7 @@ public class VehicleManager implements java.io.Serializable {
 
     public void setTurning(int vehicleId, boolean turning) {
         if (turning) turningVehicles.add(vehicleId);
-        else         turningVehicles.remove(vehicleId);
+        else turningVehicles.remove(vehicleId);
     }
 
     public boolean isTurning(int vehicleId) {
@@ -28,52 +35,92 @@ public class VehicleManager implements java.io.Serializable {
     }
 
     public void addVehicle(Vehicle vehicle) {
-        vehicles.add(vehicle);
+        if (vehicle != null && !vehicles.contains(vehicle)) {
+            vehicles.add(vehicle);
+        }
     }
 
     public void removeVehicle(Vehicle vehicle) {
+        if (vehicle == null) return;
+
         vehicles.remove(vehicle);
+
+        if (vehicle.getHomeGarage() != null) {
+            vehicle.getHomeGarage().removeVehicle(vehicle);
+        }
+
+        if (vehicle.getCurrentRoute() != null) {
+            Route route = vehicle.getCurrentRoute();
+            if (route.getAssignedVehicle() == vehicle) {
+                route.assignVehicle(null);
+            }
+            vehicle.setCurrentRoute(null);
+        }
+
+        vehicle.setCurrentTile(null);
     }
 
     public List<Vehicle> getVehicles() {
         return vehicles;
     }
 
+    // =========================
+    // CLEAN UPDATE LOOP
+    // =========================
     public void updateAll(float deltaTime, GameMap gameMap) {
+
         for (Vehicle vehicle : vehicles) {
 
-            // ✅ FIX 1: ensure route is set (critical bug prevention)
-            if (vehicle.getCurrentRoute() == null) continue;
+            // 🔥 if vehicle is not on route, skip route logic
+            if (vehicle.getCurrentRoute() == null) {
+                // Still update for maintenance/garage logic
+                if (!turningVehicles.contains(vehicle.getId())) {
+                    vehicle.update(deltaTime, this);
+                }
+                continue;
+            }
 
-            // Compute path if missing
-            if (vehicle.getPath() == null && vehicle.getCurrentTargetStop() != null) {
+            // 🔥 ensure target exists
+            if (vehicle.getCurrentTargetStop() == null) continue;
+
+            // 🔥 compute path if missing or broken BEFORE vehicle movement
+            if (vehicle.getPath() == null || vehicle.getPath().isEmpty()) {
                 List<Tile> path = gameMap.findPath(
                         vehicle.getCurrentTile(),
                         vehicle.getCurrentTargetStop().getTile()
                 );
-                if (path != null) vehicle.setPath(path);
+
+                if (path != null) {
+                    vehicle.setPath(path);
+                }
             }
 
-            // Movement (respects time system)
+            // 🔥 NOW update vehicle logic with path ready
             if (!turningVehicles.contains(vehicle.getId())) {
                 vehicle.update(deltaTime, this);
             }
 
-            // Safe path switching ONLY when fully settled
-            boolean atEndOfPath = vehicle.getPath() != null
-                    && vehicle.getPathIndex() >= vehicle.getPath().size() - 1
-                    && vehicle.getMoveProgress() < 0.05f;
+            // 🔥 detect arrival safely (only if path exists)
+            if (vehicle.getPath() == null || vehicle.getPath().isEmpty()) {
+                continue;
+            }
 
-            if (atEndOfPath && vehicle.getCurrentTargetStop() != null) {
-                Stop nextStop = vehicle.getCurrentRoute().getNextStop(vehicle.getCurrentTargetStop());
+            boolean atEndOfPath =
+                    vehicle.getPathIndex() >= vehicle.getPath().size() - 1 &&
+                    vehicle.getMoveProgress() < 0.05f;
+
+            if (atEndOfPath) {
+                Stop nextStop = vehicle.getCurrentRoute()
+                        .getNextStop(vehicle.getCurrentTargetStop());
 
                 if (nextStop != null && nextStop != vehicle.getCurrentTargetStop()) {
+
                     List<Tile> newPath = gameMap.findPath(
                             vehicle.getCurrentTile(),
                             nextStop.getTile()
                     );
 
-                    if (newPath != null) {
+                    if (newPath != null && !newPath.isEmpty()) {
                         vehicle.setCurrentTargetStop(nextStop);
                         vehicle.setPath(newPath);
                     }
@@ -82,18 +129,24 @@ public class VehicleManager implements java.io.Serializable {
         }
     }
 
-
+    // =========================
+    // COLLISION SYSTEM
+    // =========================
     public List<Vehicle> getVehiclesOnTile(Tile tile) {
         List<Vehicle> result = new ArrayList<>();
+
         for (Vehicle v : vehicles) {
+            if (v.getCurrentTile() == null) continue;
             if (v.getCurrentTile() == tile) {
                 result.add(v);
             }
         }
+
         return result;
     }
 
     public boolean canEnterTile(Vehicle vehicle, Tile tile, Direction direction) {
+
         List<Vehicle> occupants = getVehiclesOnTile(tile);
 
         List<Vehicle> others = new ArrayList<>();

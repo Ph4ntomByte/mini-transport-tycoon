@@ -1,13 +1,17 @@
 package hu.elte.cssr.model;
 
 import java.io.Serializable;
-
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
-public class Garage implements java.io.Serializable {
+public class Garage implements Serializable {
+
     private final Tile tile;
     private final List<Vehicle> vehicles;
+
+    // 🔥 NEW: capacity (simple but important)
+    private final int capacity = 5;
 
     public Garage(Tile tile) {
         this.tile = tile;
@@ -18,17 +22,64 @@ public class Garage implements java.io.Serializable {
         return tile;
     }
 
+    // 🔥 return unmodifiable list (safer)
     public List<Vehicle> getVehicles() {
-        return vehicles;
+        return Collections.unmodifiableList(vehicles);
     }
 
-    public void addVehicle(Vehicle vehicle) {
-        if (vehicle != null && !vehicles.contains(vehicle)) {
+    // =========================
+    // ADD VEHICLE (CONTROLLED)
+    // =========================
+    public boolean addVehicle(Vehicle vehicle) {
+        if (vehicle == null) return false;
+
+        // 🔥 capacity check
+        if (vehicles.size() >= capacity) return false;
+
+        if (!vehicles.contains(vehicle)) {
             vehicles.add(vehicle);
+            vehicle.setHomeGarage(this);
+        }
+
+        return true;
+    }
+
+    // =========================
+    // REMOVE VEHICLE
+    // =========================
+    public void removeVehicle(Vehicle vehicle) {
+        if (vehicle == null) return;
+
+        vehicles.remove(vehicle);
+
+        if (vehicle.getHomeGarage() == this) {
+            vehicle.setHomeGarage(null);
         }
     }
 
-    public void removeVehicle(Vehicle vehicle) {
-        vehicles.remove(vehicle);
+    // =========================
+    // INFO
+    // =========================
+    public int getVehicleCount() {
+        return vehicles.size();
+    }
+
+    public int getCapacity() {
+        return capacity;
+    }
+
+    public boolean isFull() {
+        return vehicles.size() >= capacity;
+    }
+
+    // =========================
+    // MAINTENANCE (BASIC)
+    // =========================
+    public void serviceVehicles() {
+        for (Vehicle v : vehicles) {
+            if (v.isReturningToGarage()) {
+                // future: repair cost, delay, etc.
+            }
+        }
     }
 }

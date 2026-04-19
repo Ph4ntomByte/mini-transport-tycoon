@@ -431,8 +431,28 @@ public class GameMap implements java.io.Serializable {
             if (current == to) {
                 return reconstructPath(cameFrom, to);
             }
+            
+            // 🔥 Allow starting from non-road tiles (garage, stops, etc)
+            // but only explore through registered roads
             Road road = roads.get(current);
-            if (road == null) continue;
+            if (road == null) {
+                // If current is not a road, check adjacent tiles for roads
+                for (Direction dir : Direction.values()) {
+                    int nx = current.getX() + dir.dx;
+                    int ny = current.getY() + dir.dy;
+                    if (!inBounds(nx, ny)) continue;
+                    
+                    Tile neighbor = getTile(nx, ny);
+                    if (neighbor == null) continue;
+                    
+                    Road neighborRoad = roads.get(neighbor);
+                    if (neighborRoad != null && !cameFrom.containsKey(neighbor)) {
+                        cameFrom.put(neighbor, current);
+                        queue.add(neighbor);
+                    }
+                }
+                continue;
+            }
 
             for (Direction dir : Direction.values()) {
                 Road neighbor = road.getConnection(dir);

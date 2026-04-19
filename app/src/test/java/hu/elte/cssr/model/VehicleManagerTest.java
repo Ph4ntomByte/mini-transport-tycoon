@@ -33,6 +33,28 @@ class VehicleManagerTest {
     }
 
     @Test
+    void removeVehicleCleansUpRouteGarageAndTile() {
+        Stop s1 = map.buildStop(5, 5);
+        Stop s2 = map.buildStop(12, 5);
+        Route route = map.createRoute(List.of(s1, s2));
+        MiniBus bus = new MiniBus();
+        bus.setCurrentTile(s1.getTile());
+        Garage garage = new Garage(map.getTile(6, 5));
+        garage.addVehicle(bus);
+        route.assignVehicle(bus);
+
+        vm.addVehicle(bus);
+        vm.removeVehicle(bus);
+
+        assertNull(bus.getCurrentTile());
+        assertNull(bus.getCurrentRoute());
+        assertNull(bus.getHomeGarage());
+        assertNull(route.getAssignedVehicle());
+        assertEquals(0, garage.getVehicles().size());
+        assertTrue(vm.getVehiclesOnTile(s1.getTile()).isEmpty());
+    }
+
+    @Test
     void getVehiclesReturnsAll() {
         vm.addVehicle(new MiniBus());
         vm.addVehicle(new SmallTruck());

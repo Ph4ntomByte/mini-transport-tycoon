@@ -465,6 +465,77 @@ class RightPanelView implements ViewConstants {
             list.getChildren().add(card);
         }
 
+// ── GARAGES ────────────────────────────────────────────────────────────
+list.getChildren().add(sectionHeader("GARAGES"));
+
+List<Garage> garages = gameMap.getGarages();
+
+if (garages.isEmpty()) {
+    list.getChildren().add(emptyHint("No garages built yet."));
+} else {
+    for (Garage g : garages) {
+
+        Tile t = g.getTile();
+        Label title = new Label("🏠 Garage (" + t.getX() + ", " + t.getY() + ")");
+        title.setStyle("-fx-font-size: 12; -fx-font-weight: bold; -fx-text-fill: " + C_ACCENT + ";");
+
+        VBox card = new VBox(4, title);
+
+        List<Vehicle> vehicles = g.getVehicles();
+
+        if (vehicles.isEmpty()) {
+            Label empty = new Label("No vehicles");
+            empty.setStyle("-fx-font-size: 10; -fx-text-fill: " + C_TEXT_DIM + ";");
+            card.getChildren().add(empty);
+        } else {
+            for (Vehicle v : vehicles) {
+
+                Label vName = new Label(v.getTypeName() + " #" + v.getId());
+                vName.setStyle("-fx-font-size: 11; -fx-text-fill: " + C_TEXT + ";");
+
+                // 🔥 NEW: show state
+                String state;
+                if (v.isReturningToGarage()) {
+                    state = "Returning for maintenance";
+                } else if (v.getCurrentRoute() != null) {
+                    state = "Active on route";
+                } else {
+                    state = "Idle";
+                }
+
+                Label stateLbl = new Label(state);
+                stateLbl.setStyle("-fx-font-size: 10; -fx-text-fill: " + C_TEXT_DIM + ";");
+
+                Label cargo = new Label(
+                    v.getCargo() > 0
+                        ? "Cargo: " + v.getCargo() + "/" + v.getCapacity()
+                        : "Empty"
+                );
+                cargo.setStyle("-fx-font-size: 10; -fx-text-fill: " + C_TEXT_DIM + ";");
+
+                Button sellBtn = dangerBtn("Sell");
+
+                sellBtn.setOnAction(e -> {
+                    boolean ok = controller.sellVehicle(v);
+                    if (ok) {
+                        refresh();
+                    }
+                });
+
+                VBox vBox = new VBox(2, vName, stateLbl, cargo, sellBtn);
+                vBox.setStyle("-fx-background-color: #0e1220; -fx-padding: 6; -fx-border-color: " + C_BORDER + ";");
+
+                card.getChildren().add(vBox);
+            }
+        }
+
+        card.setPadding(new Insets(8, 10, 8, 10));
+        card.setStyle(cardStyle());
+
+        list.getChildren().add(card);
+    }
+}
+
         // ── Cities ────────────────────────────────────────────────────────────
         list.getChildren().add(sectionHeader("CITIES"));
         Label cityNote = new Label("Cities have internal roads — vehicles can travel through them without player-built roads.");
@@ -654,3 +725,4 @@ class RightPanelView implements ViewConstants {
         };
     }
 }
+

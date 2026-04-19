@@ -39,9 +39,16 @@ public class Route implements java.io.Serializable {
     }
 
     public void assignVehicle(Vehicle vehicle) {
-        this.assignedVehicle = vehicle;
-        if (vehicle != null) {
-            vehicle.setCurrentRoute(this);
-        }
+
+    // detach old vehicle safely
+    if (this.assignedVehicle != null) {
+        this.assignedVehicle.setCurrentRoute(null);
     }
+
+    this.assignedVehicle = vehicle;
+
+    if (vehicle != null) {
+        vehicle.setCurrentRoute(this);
+    }
+}
 }

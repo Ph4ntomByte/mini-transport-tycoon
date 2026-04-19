@@ -46,7 +46,7 @@ class CityManagerTest {
     void updateAllDoesNotCrash() {
         manager.addCity(new City("A", 100));
         manager.addCity(new City("B", 200));
-        assertDoesNotThrow(() -> manager.updateAll(1.0f));
+        assertDoesNotThrow(() -> manager.updateAll(1.0f, null));
     }
 
     @Test
