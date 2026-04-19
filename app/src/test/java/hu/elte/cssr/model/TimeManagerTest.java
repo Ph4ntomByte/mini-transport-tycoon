@@ -99,4 +99,44 @@ class TimeManagerTest {
         tm.setSpeed(null);
         assertEquals(GameSpeed.NORMAL, tm.getSpeed());
     }
+
+
+    @Test
+    void zeroDeltaProducesNoTicks() {
+        TimeManager tm = new TimeManager();
+        tm.update(0f);
+        assertEquals(0, tm.consumeReadyTicks());
+    }
+
+    @Test
+    void negativeDeltaProducesNoTicks() {
+        TimeManager tm = new TimeManager();
+        tm.update(-5f);
+        assertEquals(0, tm.consumeReadyTicks());
+    }
+
+    @Test
+    void veryFastSpeedAccumulatesMoreTicks() {
+        TimeManager tm = new TimeManager();
+        tm.setSpeed(GameSpeed.VERY_FAST);
+        tm.update(1.0f);
+        int vf = tm.consumeReadyTicks();
+
+        TimeManager tn = new TimeManager();
+        tn.update(1.0f);
+        int normal = tn.consumeReadyTicks();
+
+        assertTrue(vf > normal * 2);
+    }
+
+    @Test
+    void resumeFromPauseDoesNotCatchUpTicks() {
+        TimeManager tm = new TimeManager();
+        tm.pause();
+        tm.update(100f); // 100 seconds while paused
+        tm.resume();
+        tm.update(0.1f); // one normal tick worth
+        int ticks = tm.consumeReadyTicks();
+        assertTrue(ticks < 5, "Should not accumulate ticks while paused");
+    }
 }

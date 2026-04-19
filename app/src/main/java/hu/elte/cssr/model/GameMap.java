@@ -456,7 +456,13 @@ public class GameMap {
 
     public boolean canBuildBridge(int x, int y, BridgeType type) {
         if (!inBounds(x, y)) return false;
-        return tiles[x][y].getType() == TileType.WATER;
+        if (tiles[x][y].getType() != TileType.WATER) return false;
+        int spanH = 1, spanV = 1;
+        for (int dx = 1; inBounds(x+dx, y) && tiles[x+dx][y].getType() == TileType.WATER; dx++) spanH++;
+        for (int dx = 1; inBounds(x-dx, y) && tiles[x-dx][y].getType() == TileType.WATER; dx++) spanH++;
+        for (int dy = 1; inBounds(x, y+dy) && tiles[x][y+dy].getType() == TileType.WATER; dy++) spanV++;
+        for (int dy = 1; inBounds(x, y-dy) && tiles[x][y-dy].getType() == TileType.WATER; dy++) spanV++;
+        return Math.max(spanH, spanV) <= type.maxSpan;
     }
 
     public boolean buildBridge(int x, int y, BridgeType type) {

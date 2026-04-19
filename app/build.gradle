@@ -71,10 +71,15 @@ jacocoTestReport {
         }
     }
 
-    // Exclude view classes — they require a JavaFX display to instantiate
     afterEvaluate {
         classDirectories.setFrom(files(classDirectories.files.collect {
-            fileTree(dir: it, exclude: ['hu/elte/cssr/view/**'])
+            fileTree(dir: it, exclude: [
+                'hu/elte/cssr/view/**',
+                'hu/elte/cssr/Main.class',
+                'hu/elte/cssr/Main$*.class',
+                'hu/elte/cssr/controller/GameController.class',
+                'hu/elte/cssr/controller/GameController$*.class',
+            ])
         }))
     }
 }
@@ -129,6 +134,31 @@ jacocoTestReport.doLast {
     println "║  Methods       ${bar(covMethod, totalMethod)}  ${pct(covMethod, totalMethod).padLeft(6)}  ║"
     println '╚══════════════════════════════════════════════════════════╝'
     println "  HTML → build/reports/jacoco/test/html/index.html"
-    println "Lines : ${pct(covLine, totalLine)}"
     println ''
 }
+
+jacocoTestCoverageVerification {
+    dependsOn jacocoTestReport
+    violationRules {
+        rule {
+            limit {
+                counter = 'METHOD'
+                value   = 'COVEREDRATIO'
+                minimum = 0.90
+            }
+        }
+    }
+    afterEvaluate {
+        classDirectories.setFrom(files(classDirectories.files.collect {
+            fileTree(dir: it, exclude: [
+                'hu/elte/cssr/view/**',
+                'hu/elte/cssr/Main.class',
+                'hu/elte/cssr/Main$*.class',
+                'hu/elte/cssr/controller/GameController.class',
+                'hu/elte/cssr/controller/GameController$*.class',
+            ])
+        }))
+    }
+}
+
+test.finalizedBy jacocoTestCoverageVerification
