@@ -10,6 +10,10 @@ public class VehicleManager implements java.io.Serializable {
 
     // Vehicle IDs currently mid-turn — movement frozen until turn completes
     private final java.util.Set<Integer> turningVehicles = new java.util.HashSet<>();
+    private java.util.function.BiConsumer<String,Boolean> toastCallback;
+
+    public void setToastCallback(java.util.function.BiConsumer<String,Boolean> cb) { this.toastCallback = cb; }
+    private void toast(String msg, boolean income) { if (toastCallback != null) toastCallback.accept(msg, income); }
 
     public VehicleManager() {
         this.vehicles = new ArrayList<>();
@@ -78,6 +82,7 @@ public class VehicleManager implements java.io.Serializable {
         }
     }
 
+
     public List<Vehicle> getVehiclesOnTile(Tile tile) {
         List<Vehicle> result = new ArrayList<>();
         for (Vehicle v : vehicles) {
@@ -110,6 +115,12 @@ public class VehicleManager implements java.io.Serializable {
         // Rule 2 — max 1 per lane (same direction means same lane)
         for (Vehicle v : others) {
             if (v.getTravelDirection() == direction) return false;
+        }
+
+        // Rule 3 — traffic light must be green for approach direction
+        if (tile.hasTrafficLight()) {
+            TrafficLight tl = tile.getTrafficLight();
+            if (!tl.isGreen(direction)) return false;
         }
 
         return true;

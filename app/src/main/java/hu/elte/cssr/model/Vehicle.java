@@ -22,6 +22,9 @@ public abstract class Vehicle {
     protected float moveProgress;
     protected Stop currentTargetStop;
     protected Direction travelDirection;
+    private java.util.function.BiConsumer<GoodsType,Integer> onDeliveryCallback;
+
+    public void setOnDeliveryCallback(java.util.function.BiConsumer<GoodsType,Integer> cb) { this.onDeliveryCallback = cb; }
 
     protected Vehicle(float speed, int capacity, float maintenanceCost, GoodsType acceptedGoods) {
         this.id = nextId++;
@@ -45,9 +48,6 @@ public abstract class Vehicle {
 
             Direction dir = directionTo(currentTile, nextTile);
             if (dir != null && !manager.canEnterTile(this, nextTile, dir)) {
-                // Clamp just below the tile boundary — vehicle waits here,
-                // matching whatever speed the vehicle ahead allows.
-                // Do NOT reset to 0 (that causes the bounce oscillation).
                 moveProgress = 0.95f;
                 return;
             }
@@ -62,16 +62,19 @@ public abstract class Vehicle {
                 break;
             }
         }
-
-        // Never exceed 1.0 — keeps the vehicle within the current tile
-        // so the renderer always has a well-defined from/to pair
         if (moveProgress > 1.0f) moveProgress = 1.0f;
     }
 
     private void handleStopArrival() {
         if (currentTargetStop != null) {
+            boolean hadCargo = cargo > 0;
             unloadCargo(currentTargetStop);
-            loadCargo(currentTargetStop);
+            // If we just delivered goods and this is a delivery-only stop, don't reload
+            // This prevents a truck from picking up its own delivery before it reaches the facility
+            boolean isDeliveryOnly = !currentTargetStop.isLoadingAllowed();
+            if (!(hadCargo && isDeliveryOnly)) {
+                loadCargo(currentTargetStop);
+            }
         }
         advanceToNextStop();
     }
@@ -81,7 +84,7 @@ public abstract class Vehicle {
         Stop nextStop = currentRoute.getNextStop(currentTargetStop);
         if (nextStop == null || nextStop == currentTargetStop) return;
         currentTargetStop = nextStop;
-        path = null;   // force VehicleManager to compute a new path
+        path = null;
         pathIndex = 0;
         moveProgress = 0;
     }
@@ -93,10 +96,13 @@ public abstract class Vehicle {
         cargo += loaded;
     }
 
-    public void unloadCargo(Stop stop) {
-        if (cargo <= 0) return;
+    public int unloadCargo(Stop stop) {
+        if (cargo <= 0) return 0;
+        int amount = cargo;
         stop.loadGoods(acceptedGoods, cargo);
         cargo = 0;
+        if (onDeliveryCallback != null) onDeliveryCallback.accept(acceptedGoods, amount);
+        return amount;
     }
 
     public void setPath(List<Tile> path) {

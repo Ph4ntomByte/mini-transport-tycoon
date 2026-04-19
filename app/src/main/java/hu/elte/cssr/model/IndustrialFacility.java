@@ -3,7 +3,9 @@ package hu.elte.cssr.model;
 import java.io.Serializable;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 public class IndustrialFacility implements java.io.Serializable {
     private static int nextId = 1;
@@ -19,6 +21,7 @@ public class IndustrialFacility implements java.io.Serializable {
     private final int consumptionRate;
     private float productionTimer;
     private float consumptionTimer;
+    private final Map<GoodsType, Integer> inputStock;
 
     public IndustrialFacility(String name, GoodsType produces, List<GoodsType> consumes, int maxStock, int productionRate, int consumptionRate) {
         this.id = nextId++;
@@ -32,6 +35,8 @@ public class IndustrialFacility implements java.io.Serializable {
         this.consumptionRate = consumptionRate;
         this.productionTimer = 0;
         this.consumptionTimer = 0;
+        this.inputStock = new EnumMap<>(GoodsType.class);
+        for (GoodsType g : this.consumes) inputStock.put(g, 0);
     }
 
     public void update(float deltaTime) {
@@ -52,9 +57,31 @@ public class IndustrialFacility implements java.io.Serializable {
     }
 
     public void produce() {
-        if (stock < maxStock) {
-            stock = Math.min(stock + productionRate, maxStock);
+        if (stock >= maxStock) return;
+        if (!consumes.isEmpty()) {
+            // Check all inputs are available
+            for (GoodsType g : consumes) {
+                if (inputStock.getOrDefault(g, 0) < consumptionRate) return;
+            }
+            // Consume inputs
+            for (GoodsType g : consumes) {
+                inputStock.put(g, inputStock.get(g) - consumptionRate);
+            }
         }
+        stock = Math.min(stock + productionRate, maxStock);
+    }
+
+    /** Deliver raw goods to this facility's input buffer. Returns amount accepted. */
+    public int deliverInput(GoodsType type, int amount) {
+        if (!consumes.contains(type)) return 0;
+        int current = inputStock.getOrDefault(type, 0);
+        int accepted = Math.min(amount, maxStock - current);
+        inputStock.put(type, current + accepted);
+        return accepted;
+    }
+
+    public int getInputStock(GoodsType type) {
+        return inputStock.getOrDefault(type, 0);
     }
 
     public boolean consume(GoodsType type, int amount) {

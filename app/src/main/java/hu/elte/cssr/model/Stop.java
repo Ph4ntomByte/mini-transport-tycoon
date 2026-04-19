@@ -12,6 +12,7 @@ public class Stop implements java.io.Serializable {
     private final List<Route> routes;
     private final Map<GoodsType, Integer> waitingGoods;
     private int waitingPassengers;
+    private boolean loadingAllowed = true; // false = delivery-only stop (e.g. next to consuming facility)
 
     public Stop(Tile tile) {
         this.tile = tile;
@@ -70,4 +71,6 @@ public class Stop implements java.io.Serializable {
     public int getWaitingPassengers() {
         return waitingPassengers;
     }
+    public boolean isLoadingAllowed() { return loadingAllowed; }
+    public void setLoadingAllowed(boolean allowed) { this.loadingAllowed = allowed; }
 }

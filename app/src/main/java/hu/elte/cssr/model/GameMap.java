@@ -23,6 +23,7 @@ public class GameMap implements java.io.Serializable {
     private final List<IndustrialFacility> facilities;
     private final List<Garage> garages;
     private final Map<Tile, Garage> garageMap;
+    private final List<TrafficLight> trafficLights;
 
     public GameMap(int width, int height) {
         this.width = width;
@@ -36,6 +37,7 @@ public class GameMap implements java.io.Serializable {
         this.facilities = new ArrayList<>();
         this.garages = new ArrayList<>();
         this.garageMap = new HashMap<>();
+        this.trafficLights = new ArrayList<>();
 
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {
@@ -46,12 +48,46 @@ public class GameMap implements java.io.Serializable {
     }
 
     private void placeCitiesAndFacilities() {
-        placeCity(2, 2, 3, 3, "Northville", 500);
-        placeCity(10, 2, 3, 3, "Eastburg", 750);
-        placeCity(2, 10, 3, 3, "Southton", 600);
-        placeFacility(6, 6, 2, 2, "Iron Mine", GoodsType.IRON_ORE, new ArrayList<>(), 100, 5, 0);
-        placeFacility(12, 8, 2, 2, "Sawmill", GoodsType.WOOD, new ArrayList<>(), 100, 5, 0);
-        placeFacility(4, 14, 2, 2, "Steel Works", GoodsType.STEEL, Arrays.asList(GoodsType.IRON_ORE, GoodsType.COAL), 100, 3, 2);
+        int w = width, h = height;
+        // 4 cities spread across map
+        tryPlaceCity(2,     2,     3, 3, "Northville", 500);
+        tryPlaceCity(w-6,   2,     3, 3, "Eastburg",   750);
+        tryPlaceCity(2,     h-6,   3, 3, "Southton",   600);
+        tryPlaceCity(w-6,   h-6,   3, 3, "Farfield",   550);
+
+        // Simple 2-step chain:
+        // Iron Mine produces Iron Ore
+        // Steel Works consumes Iron Ore, produces Steel
+        // Steel must be trucked to a city stop to earn income
+        tryPlaceFacility(w/4,     h/2-1,  2, 2, "Iron Mine",   GoodsType.IRON_ORE,
+                         new ArrayList<>(),
+                         100, 5, 0);
+        tryPlaceFacility(w*3/4-2, h/2-1,  2, 2, "Steel Works", GoodsType.STEEL,
+                         Arrays.asList(GoodsType.IRON_ORE),
+                         80,  3, 1);
+    }
+
+
+    private boolean isFreeArea(int startX, int startY, int w, int h) {
+        for (int x = startX; x < startX + w; x++) {
+            for (int y = startY; y < startY + h; y++) {
+                if (!inBounds(x, y)) return false;
+                TileType t = tiles[x][y].getType();
+                if (t != TileType.EMPTY && t != TileType.FOREST) return false;
+            }
+        }
+        return true;
+    }
+
+    private void tryPlaceCity(int startX, int startY, int w, int h, String name, int population) {
+        if (isFreeArea(startX, startY, w, h)) placeCity(startX, startY, w, h, name, population);
+    }
+
+    private void tryPlaceFacility(int startX, int startY, int w, int h, String name,
+                                   GoodsType produces, java.util.List<GoodsType> consumes,
+                                   int maxStock, int productionRate, int consumptionRate) {
+        if (isFreeArea(startX, startY, w, h))
+            placeFacility(startX, startY, w, h, name, produces, consumes, maxStock, productionRate, consumptionRate);
     }
 
     private void placeCity(int startX, int startY, int w, int h, String name, int population) {
@@ -63,6 +99,40 @@ public class GameMap implements java.io.Serializable {
             }
         }
         cities.add(city);
+        // Build internal road network through the centre row and column of the city block
+        // Vehicles can pathfind through the city using these roads
+        int midY = startY + h / 2;
+        int midX = startX + w / 2;
+        for (int x = startX; x < startX + w && x < width; x++) {
+            Tile t = tiles[x][midY];
+            city.addInternalRoad(t);
+            if (!roads.containsKey(t)) {
+                Road road = new Road(t);
+                roads.put(t, road);
+            }
+        }
+        for (int y = startY; y < startY + h && y < height; y++) {
+            Tile t = tiles[midX][y];
+            city.addInternalRoad(t);
+            if (!roads.containsKey(t)) {
+                Road road = new Road(t);
+                roads.put(t, road);
+            }
+        }
+        // Connect internal roads to each other
+        for (Tile t : city.getInternalRoads()) {
+            Road road = roads.get(t);
+            if (road == null) continue;
+            for (Direction dir : Direction.values()) {
+                int nx = t.getX() + dir.dx, ny = t.getY() + dir.dy;
+                if (!inBounds(nx, ny)) continue;
+                Road nb = roads.get(tiles[nx][ny]);
+                if (nb != null) {
+                    road.connect(dir, nb);
+                    nb.connect(dir.opposite(), road);
+                }
+            }
+        }
     }
 
     private void placeFacility(int startX, int startY, int w, int h, String name, GoodsType produces,
@@ -163,14 +233,52 @@ public class GameMap implements java.io.Serializable {
 
     public boolean demolishRoad(int x, int y) {
         if (!canDemolishRoad(x, y)) return false;
-        tiles[x][y].setType(TileType.EMPTY);
+        Tile tile = tiles[x][y];
+        if (tile.hasTrafficLight()) {
+            trafficLights.remove(tile.getTrafficLight());
+            tile.setTrafficLight(null);
+        }
+        Road road = roads.remove(tile);
+        if (road != null) {
+            for (Direction d : Direction.values()) {
+                Road neighbor = road.getConnection(d);
+                if (neighbor != null) neighbor.getConnections().remove(d.opposite());
+            }
+        }
+        tile.setType(TileType.EMPTY);
         return true;
     }
 
     public boolean canPlaceStop(int x, int y) {
         if (!inBounds(x, y)) return false;
         Tile tile = tiles[x][y];
-        return tile.getType() == TileType.ROAD && !tile.hasStop();
+        if (tile.getType() != TileType.ROAD || tile.hasStop()) return false;
+        // Stop must be adjacent to a city or facility tile
+        for (Direction dir : Direction.values()) {
+            int nx = x + dir.dx, ny = y + dir.dy;
+            if (!inBounds(nx, ny)) continue;
+            TileType t = tiles[nx][ny].getType();
+            if (t == TileType.CITY || t == TileType.FACILITY) return true;
+        }
+        return false;
+    }
+
+    /** Returns a display name for the stop based on adjacent city/facility. */
+    public String getStopName(int x, int y) {
+        for (Direction dir : Direction.values()) {
+            int nx = x + dir.dx, ny = y + dir.dy;
+            if (!inBounds(nx, ny)) continue;
+            TileType t = tiles[nx][ny].getType();
+            if (t == TileType.FACILITY) {
+                for (IndustrialFacility f : facilities)
+                    if (f.getOccupiedTiles().contains(tiles[nx][ny])) return f.getName();
+            }
+            if (t == TileType.CITY) {
+                for (City c : cities)
+                    if (c.getOccupiedTiles().contains(tiles[nx][ny])) return c.getName();
+            }
+        }
+        return "Stop (" + x + "," + y + ")";
     }
 
     public boolean placeStop(int x, int y) {
@@ -178,6 +286,19 @@ public class GameMap implements java.io.Serializable {
         Tile tile = tiles[x][y];
         tile.setStop(true);
         Stop stop = new Stop(tile);
+        // If adjacent to a consuming facility (e.g. Steel Works), this is a
+        // delivery-only stop — vehicles drop off here but don't pick up
+        for (Direction dir : Direction.values()) {
+            int nx = x + dir.dx, ny = y + dir.dy;
+            if (!inBounds(nx, ny)) continue;
+            if (tiles[nx][ny].getType() == TileType.FACILITY) {
+                for (IndustrialFacility f : facilities) {
+                    if (f.getOccupiedTiles().contains(tiles[nx][ny]) && !f.getConsumes().isEmpty()) {
+                        stop.setLoadingAllowed(false);
+                    }
+                }
+            }
+        }
         stops.add(stop);
         stopMap.put(tile, stop);
         return true;
@@ -337,7 +458,13 @@ public class GameMap implements java.io.Serializable {
 
     public boolean canBuildBridge(int x, int y, BridgeType type) {
         if (!inBounds(x, y)) return false;
-        return tiles[x][y].getType() == TileType.WATER;
+        if (tiles[x][y].getType() != TileType.WATER) return false;
+        int spanH = 1, spanV = 1;
+        for (int dx = 1; inBounds(x+dx, y) && tiles[x+dx][y].getType() == TileType.WATER; dx++) spanH++;
+        for (int dx = 1; inBounds(x-dx, y) && tiles[x-dx][y].getType() == TileType.WATER; dx++) spanH++;
+        for (int dy = 1; inBounds(x, y+dy) && tiles[x][y+dy].getType() == TileType.WATER; dy++) spanV++;
+        for (int dy = 1; inBounds(x, y-dy) && tiles[x][y-dy].getType() == TileType.WATER; dy++) spanV++;
+        return Math.max(spanH, spanV) <= type.maxSpan;
     }
 
     public boolean buildBridge(int x, int y, BridgeType type) {
@@ -371,6 +498,59 @@ public class GameMap implements java.io.Serializable {
     public int getHeight() {
         return height;
     }
+
+    public boolean isIntersection(int x, int y) {
+        if (!inBounds(x, y)) return false;
+        Road road = roads.get(tiles[x][y]);
+        return road != null && road.isIntersection();
+    }
+
+    public boolean canPlaceTrafficLight(int x, int y) {
+        if (!inBounds(x, y)) return false;
+        Tile tile = tiles[x][y];
+        if (tile.hasTrafficLight()) return false;
+        if (tile.hasStop()) return false;
+        Road road = roads.get(tile);
+        return road != null && road.isIntersection();
+    }
+
+    public boolean placeTrafficLight(int x, int y) {
+        if (!canPlaceTrafficLight(x, y)) return false;
+        Tile tile = tiles[x][y];
+        Road road = roads.get(tile);
+        List<Direction> dirs = new ArrayList<>();
+        for (Direction d : Direction.values()) {
+            if (road.getConnection(d) != null) dirs.add(d);
+        }
+        List<Direction> phases = new ArrayList<>();
+        for (Direction d : dirs) {
+            Direction opp = d.opposite();
+            boolean oppAlready = phases.contains(opp);
+            if (!oppAlready) phases.add(d);
+        }
+        TrafficLight tl = new TrafficLight(tile, phases);
+        tile.setTrafficLight(tl);
+        trafficLights.add(tl);
+        return true;
+    }
+
+    public boolean removeTrafficLight(int x, int y) {
+        if (!inBounds(x, y)) return false;
+        Tile tile = tiles[x][y];
+        TrafficLight tl = tile.getTrafficLight();
+        if (tl == null) return false;
+        tile.setTrafficLight(null);
+        trafficLights.remove(tl);
+        return true;
+    }
+
+    public void updateTrafficLights(float delta) {
+        for (TrafficLight tl : trafficLights) {
+            tl.update(delta);
+        }
+    }
+
+    public List<TrafficLight> getTrafficLights() { return trafficLights; }
 
     public List<City> getCities() {
         return cities;

@@ -7,6 +7,7 @@ import javafx.stage.Stage;
 public class Main extends Application {
     @Override
     public void start(Stage stage) {
+        stage.initStyle(javafx.stage.StageStyle.UNDECORATED);
         GameController controller = new GameController();
         controller.showMainMenu(stage);
     }
