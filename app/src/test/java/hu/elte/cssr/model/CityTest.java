@@ -149,7 +149,7 @@ class CityTest {
     @Test
     void updateTriggersAfterInterval() {
         // After 10+ seconds of elapsed time, demand should have been updated
-        city.update(11.0f);
+        city.update(11.0f, null);
         // We can't assert exact values (random), just that it didn't crash
         for (GoodsType type : GoodsType.values()) {
             assertTrue(city.getDemand(type) >= 0);

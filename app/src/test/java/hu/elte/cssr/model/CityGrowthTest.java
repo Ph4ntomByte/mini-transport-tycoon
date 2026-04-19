@@ -228,7 +228,7 @@ class CityGrowthTest {
     @Test
     void updateTriggersDemandAfterInterval() {
         // 10s interval — update just past it
-        city.update(11.0f);
+        city.update(11.0f, null);
         // Demand updated but still in range
         for (GoodsType g : GoodsType.values()) {
             assertTrue(city.getDemand(g) >= 0);
@@ -241,7 +241,7 @@ class CityGrowthTest {
         // Record demands before
         int before = city.getDemand(GoodsType.STEEL);
         // Update less than 10s — demand update should not fire
-        city.update(5.0f);
+        city.update(5.0f, null);
         // We can't assert exact value (random), but city is still valid
         assertTrue(city.getDemand(GoodsType.STEEL) >= 0);
     }

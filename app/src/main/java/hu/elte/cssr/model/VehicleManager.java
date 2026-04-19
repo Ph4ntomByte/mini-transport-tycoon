@@ -61,18 +61,19 @@ public class VehicleManager implements Serializable {
 
         for (Vehicle vehicle : vehicles) {
 
-            // 🔥 always update vehicle logic
-            if (!turningVehicles.contains(vehicle.getId())) {
-                vehicle.update(deltaTime, this);
-            }
-
             // 🔥 if vehicle is not on route, skip route logic
-            if (vehicle.getCurrentRoute() == null) continue;
+            if (vehicle.getCurrentRoute() == null) {
+                // Still update for maintenance/garage logic
+                if (!turningVehicles.contains(vehicle.getId())) {
+                    vehicle.update(deltaTime, this);
+                }
+                continue;
+            }
 
             // 🔥 ensure target exists
             if (vehicle.getCurrentTargetStop() == null) continue;
 
-            // 🔥 compute path if missing or broken
+            // 🔥 compute path if missing or broken BEFORE vehicle movement
             if (vehicle.getPath() == null || vehicle.getPath().isEmpty()) {
                 List<Tile> path = gameMap.findPath(
                         vehicle.getCurrentTile(),
@@ -82,10 +83,18 @@ public class VehicleManager implements Serializable {
                 if (path != null) {
                     vehicle.setPath(path);
                 }
+            }
+
+            // 🔥 NOW update vehicle logic with path ready
+            if (!turningVehicles.contains(vehicle.getId())) {
+                vehicle.update(deltaTime, this);
+            }
+
+            // 🔥 detect arrival safely (only if path exists)
+            if (vehicle.getPath() == null || vehicle.getPath().isEmpty()) {
                 continue;
             }
 
-            // 🔥 detect arrival safely
             boolean atEndOfPath =
                     vehicle.getPathIndex() >= vehicle.getPath().size() - 1 &&
                     vehicle.getMoveProgress() < 0.05f;
