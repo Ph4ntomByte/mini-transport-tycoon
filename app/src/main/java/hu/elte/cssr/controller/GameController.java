@@ -78,7 +78,66 @@ public class GameController {
     }
 
     public void showLoadGame(Stage stage) {
-        // TODO: persistence milestone
+        stopGameLoop();
+        SaveManager saveManager = new SaveManager();
+        List<String> saves = saveManager.listSaveSlots();
+        hu.elte.cssr.view.SaveLoadView view = new hu.elte.cssr.view.SaveLoadView(stage, this, saves, false);
+        stage.setScene(view.createScene());
+    }
+
+    public void showSaveGame(Stage stage) {
+        if (!hasActiveGame()) return;
+        stopGameLoop();
+        SaveManager saveManager = new SaveManager();
+        List<String> saves = saveManager.listSaveSlots();
+        hu.elte.cssr.view.SaveLoadView view = new hu.elte.cssr.view.SaveLoadView(stage, this, saves, true);
+        stage.setScene(view.createScene());
+    }
+
+    public void performSave(String saveName) {
+        if (!hasActiveGame()) return;
+        GameState state = new GameState(gameMap, economy, timeManager, vehicleManager, forestManager);
+        SaveManager sm = new SaveManager();
+        try {
+            sm.saveGame(state, saveName);
+            if (currentGameView != null) currentGameView.showToast("Game saved as '" + saveName + "'", true);
+        } catch (Exception e) {
+            e.printStackTrace();
+            if (currentGameView != null) currentGameView.showToast("Failed to save game", false);
+        }
+    }
+
+    public void performLoad(String saveName, Stage stage) {
+        SaveManager sm = new SaveManager();
+        try {
+            GameState state = sm.loadGame(saveName);
+            stopGameLoop();
+            this.gameMap = state.gameMap;
+            this.economy = state.economy;
+            this.timeManager = state.timeManager;
+            this.vehicleManager = state.vehicleManager;
+            this.forestManager = state.forestManager;
+            currentGameView = new GameView(stage, this, gameMap, economy);
+
+            // Re-bind views since we deserialized the model
+            stage.setResizable(true);
+            javafx.geometry.Rectangle2D screen = javafx.stage.Screen.getPrimary().getVisualBounds();
+            stage.setX(screen.getMinX()); stage.setY(screen.getMinY());
+            stage.setWidth(screen.getWidth()); stage.setHeight(screen.getHeight());
+            stage.setScene(currentGameView.createScene());
+            stage.setTitle("Mini Transport Tycoon — Playing");
+            stage.show();
+
+            refreshGameHud();
+            startGameLoop();
+            currentGameView.showToast("Game '" + saveName + "' loaded", true);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    public void deleteSave(String saveName) {
+        new SaveManager().deleteSave(saveName);
     }
 
     public void startNewGame(Stage stage, MapSize size) {

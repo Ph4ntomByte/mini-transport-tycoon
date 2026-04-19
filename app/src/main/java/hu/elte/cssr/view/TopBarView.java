@@ -39,6 +39,10 @@ class TopBarView implements ViewConstants {
         x1.setOnAction(e    -> controller.setNormalSpeed());
         x2.setOnAction(e    -> controller.setFastSpeed());
         x4.setOnAction(e    -> controller.setVeryFastSpeed());
+        save.setOnAction(e  -> controller.showSaveGame(stage));
+        load.setOnAction(e  -> controller.showLoadGame(stage));
+        save.setOnAction(e  -> controller.showSaveGame(stage));
+        load.setOnAction(e  -> controller.showLoadGame(stage));
         menu.setOnAction(e  -> controller.showMainMenu(stage));
 
         Region spacer = new Region();

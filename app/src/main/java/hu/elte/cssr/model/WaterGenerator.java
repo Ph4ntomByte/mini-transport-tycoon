@@ -1,8 +1,10 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 import java.util.Random;
 
-public class WaterGenerator {
+public class WaterGenerator implements java.io.Serializable {
 
     private final GameMap map;
     private final Random  rng;

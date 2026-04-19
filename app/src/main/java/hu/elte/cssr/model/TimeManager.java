@@ -1,6 +1,8 @@
 package hu.elte.cssr.model;
 
-public class TimeManager {
+import java.io.Serializable;
+
+public class TimeManager implements java.io.Serializable {
     public static final float TICK_DURATION_SECONDS = 0.1f; // 10 ticks/sec at 1×
 
     private GameSpeed speed;

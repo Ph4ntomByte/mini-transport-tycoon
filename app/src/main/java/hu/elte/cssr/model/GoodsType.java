@@ -1,5 +1,7 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 public enum GoodsType {
     IRON_ORE(100),
     WOOD(100),

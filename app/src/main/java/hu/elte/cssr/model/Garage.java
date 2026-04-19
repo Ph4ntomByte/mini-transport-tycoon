@@ -1,9 +1,11 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 import java.util.ArrayList;
 import java.util.List;
 
-public class Garage {
+public class Garage implements java.io.Serializable {
     private final Tile tile;
     private final List<Vehicle> vehicles;
 

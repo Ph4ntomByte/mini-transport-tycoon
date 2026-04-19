@@ -1,6 +1,8 @@
 package hu.elte.cssr.model;
 
-public class Tile {
+import java.io.Serializable;
+
+public class Tile implements java.io.Serializable {
     private final int x;
     private final int y;
     private TileType type;

@@ -1,5 +1,7 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 public enum MapSize {
     SMALL(35, 25),
     MEDIUM(70, 45),

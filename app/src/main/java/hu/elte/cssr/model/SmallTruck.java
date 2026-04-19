@@ -1,7 +1,9 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 /** Fast, low-capacity freight truck. Speed 1.0, cap 5. Carries any goods type. */
-public class SmallTruck extends Vehicle {
+public class SmallTruck extends Vehicle implements java.io.Serializable {
     public SmallTruck() {
         this(GoodsType.IRON_ORE);
     }
@@ -11,3 +13,4 @@ public class SmallTruck extends Vehicle {
     }
     @Override public String getTypeName() { return "Small Truck"; }
 }
+

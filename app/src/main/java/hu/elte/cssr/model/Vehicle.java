@@ -1,5 +1,7 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 import java.util.List;
 
 public abstract class Vehicle {
