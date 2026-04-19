@@ -23,7 +23,8 @@ public class IndustrialFacility implements java.io.Serializable {
     private float consumptionTimer;
     private final Map<GoodsType, Integer> inputStock;
 
-    public IndustrialFacility(String name, GoodsType produces, List<GoodsType> consumes, int maxStock, int productionRate, int consumptionRate) {
+    public IndustrialFacility(String name, GoodsType produces, List<GoodsType> consumes,
+                              int maxStock, int productionRate, int consumptionRate) {
         this.id = nextId++;
         this.name = name;
         this.occupiedTiles = new ArrayList<>();
@@ -43,16 +44,18 @@ public class IndustrialFacility implements java.io.Serializable {
         productionTimer += deltaTime;
         consumptionTimer += deltaTime;
 
-        if (productionTimer >= 1.0f) {
+        // ✅ FIXED: no time loss, works with 2x / 4x / lag
+        while (productionTimer >= 1.0f) {
+            productionTimer -= 1.0f;
             produce();
-            productionTimer = 0;
         }
 
-        if (consumptionTimer >= 1.0f) {
+        while (consumptionTimer >= 1.0f) {
+            consumptionTimer -= 1.0f;
+
             for (GoodsType type : consumes) {
                 consume(type, consumptionRate);
             }
-            consumptionTimer = 0;
         }
     }
 
@@ -85,6 +88,8 @@ public class IndustrialFacility implements java.io.Serializable {
     }
 
     public boolean consume(GoodsType type, int amount) {
+        // You currently only check if it consumes this type
+        // (No stock tracking implemented yet)
         return consumes.contains(type);
     }
 

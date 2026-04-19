@@ -8,7 +8,6 @@ import java.util.List;
 public class VehicleManager implements java.io.Serializable {
     private final List<Vehicle> vehicles;
 
-    // Vehicle IDs currently mid-turn — movement frozen until turn completes
     private final java.util.Set<Integer> turningVehicles = new java.util.HashSet<>();
     private java.util.function.BiConsumer<String,Boolean> toastCallback;
 
@@ -43,9 +42,11 @@ public class VehicleManager implements java.io.Serializable {
     public void updateAll(float deltaTime, GameMap gameMap) {
         for (Vehicle vehicle : vehicles) {
 
-            // Compute new path if we have a target but no path yet
-            if (vehicle.getCurrentRoute() != null && vehicle.getPath() == null
-                    && vehicle.getCurrentTargetStop() != null) {
+            // ✅ FIX 1: ensure route is set (critical bug prevention)
+            if (vehicle.getCurrentRoute() == null) continue;
+
+            // Compute path if missing
+            if (vehicle.getPath() == null && vehicle.getCurrentTargetStop() != null) {
                 List<Tile> path = gameMap.findPath(
                         vehicle.getCurrentTile(),
                         vehicle.getCurrentTargetStop().getTile()
@@ -53,26 +54,25 @@ public class VehicleManager implements java.io.Serializable {
                 if (path != null) vehicle.setPath(path);
             }
 
-            // Skip movement update while mid-turn (renderer controls this)
+            // Movement (respects time system)
             if (!turningVehicles.contains(vehicle.getId())) {
                 vehicle.update(deltaTime, this);
             }
 
-            // At end of path AND vehicle has fully settled on its tile (moveProgress < 0.05)
-            // Only then switch to the next stop — this prevents mid-interpolation path switches
-            // which caused the visual lane-snap / backwards-glide on turns
+            // Safe path switching ONLY when fully settled
             boolean atEndOfPath = vehicle.getPath() != null
                     && vehicle.getPathIndex() >= vehicle.getPath().size() - 1
                     && vehicle.getMoveProgress() < 0.05f;
 
-            if (vehicle.getCurrentRoute() != null && atEndOfPath
-                    && vehicle.getCurrentTargetStop() != null) {
+            if (atEndOfPath && vehicle.getCurrentTargetStop() != null) {
                 Stop nextStop = vehicle.getCurrentRoute().getNextStop(vehicle.getCurrentTargetStop());
+
                 if (nextStop != null && nextStop != vehicle.getCurrentTargetStop()) {
                     List<Tile> newPath = gameMap.findPath(
                             vehicle.getCurrentTile(),
                             nextStop.getTile()
                     );
+
                     if (newPath != null) {
                         vehicle.setCurrentTargetStop(nextStop);
                         vehicle.setPath(newPath);
@@ -93,31 +93,20 @@ public class VehicleManager implements java.io.Serializable {
         return result;
     }
 
-    /**
-     * A tile has two lanes — one per axis direction.
-     * EAST and WEST share a horizontal road but use opposite lanes.
-     * SOUTH and NORTH share a vertical road but use opposite lanes.
-     * Rules:
-     *   1. Max 2 vehicles per tile total.
-     *   2. Max 1 vehicle per lane (same direction = same lane).
-     */
     public boolean canEnterTile(Vehicle vehicle, Tile tile, Direction direction) {
         List<Vehicle> occupants = getVehiclesOnTile(tile);
-        // Remove self from count
+
         List<Vehicle> others = new ArrayList<>();
         for (Vehicle v : occupants) {
             if (v != vehicle) others.add(v);
         }
 
-        // Rule 1 — max 2 vehicles total
         if (others.size() >= 2) return false;
 
-        // Rule 2 — max 1 per lane (same direction means same lane)
         for (Vehicle v : others) {
             if (v.getTravelDirection() == direction) return false;
         }
 
-        // Rule 3 — traffic light must be green for approach direction
         if (tile.hasTrafficLight()) {
             TrafficLight tl = tile.getTrafficLight();
             if (!tl.isGreen(direction)) return false;

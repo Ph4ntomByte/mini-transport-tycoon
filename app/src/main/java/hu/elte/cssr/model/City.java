@@ -48,9 +48,11 @@ public class City implements java.io.Serializable {
 
     public void update(float deltaTime) {
         demandTimer += deltaTime;
-        if (demandTimer >= DEMAND_UPDATE_INTERVAL) {
+
+        // ✅ FIXED: no time loss, works correctly at 2x / 4x / lag
+        while (demandTimer >= DEMAND_UPDATE_INTERVAL) {
+            demandTimer -= DEMAND_UPDATE_INTERVAL;
             updateDemand();
-            demandTimer = 0;
         }
     }
 
