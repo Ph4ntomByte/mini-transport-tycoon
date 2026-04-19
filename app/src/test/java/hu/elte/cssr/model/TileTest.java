@@ -81,4 +81,67 @@ class TileTest {
         assertTrue(t.isPassable());
         assertTrue(t.isRoad());
     }
+
+    @Test
+    void isPassableReturnsFalseForWater() {
+        Tile t = new Tile(0, 0);
+        t.setType(TileType.WATER);
+        assertFalse(t.isPassable());
+    }
+ 
+    @Test
+    void isPassableReturnsTrueForRoad() {
+        Tile t = new Tile(0, 0);
+        t.setType(TileType.ROAD);
+        assertTrue(t.isPassable());
+    }
+ 
+    @Test
+    void isPassableReturnsTrueForEmpty() {
+        assertTrue(new Tile(0, 0).isPassable());
+    }
+ 
+    @Test
+    void isRoadReturnsTrueOnlyForRoad() {
+        Tile t = new Tile(0, 0);
+        assertFalse(t.isRoad());
+        t.setType(TileType.ROAD);
+        assertTrue(t.isRoad());
+        t.setType(TileType.CITY);
+        assertFalse(t.isRoad());
+    }
+ 
+    @Test
+    void treeCountClampedAtBothEnds() {
+        Tile t = new Tile(0, 0);
+        t.setTreeCount(-10);
+        assertEquals(0, t.getTreeCount());
+        t.setTreeCount(100);
+        assertEquals(4, t.getTreeCount());
+    }
+ 
+    @Test
+    void hasStopDefaultsFalseCanBeSet() {
+        Tile t = new Tile(0, 0);
+        assertFalse(t.hasStop());
+        t.setStop(true);
+        assertTrue(t.hasStop());
+        t.setStop(false);
+        assertFalse(t.hasStop());
+    }
+ 
+    @Test
+    void bridgeTypeNullByDefault() {
+        assertNull(new Tile(0, 0).getBridgeType());
+    }
+ 
+    @Test
+    void allTileTypesArePassableExceptWater() {
+        for (TileType type : TileType.values()) {
+            Tile t = new Tile(0, 0);
+            t.setType(type);
+            if (type == TileType.WATER) assertFalse(t.isPassable());
+            else                        assertTrue(t.isPassable());
+        }
+    }
 }
