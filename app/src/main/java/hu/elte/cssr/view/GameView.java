@@ -68,10 +68,10 @@ public class GameView implements ViewConstants {
         minimapContainer.setStyle(
             "-fx-background-color: " + C_PANEL + ";" +
             "-fx-border-color: " + C_BORDER + ";" +
-            "-fx-border-width: 1 0 0 1;"
+            "-fx-border-width: 0 0 1 1;"
         );
-        rightSide = new VBox(rightPanel.build(), minimapContainer);
-        VBox.setVgrow(rightSide.getChildren().get(0), Priority.ALWAYS);
+        rightSide = new VBox(minimapContainer, rightPanel.build());
+        VBox.setVgrow(rightSide.getChildren().get(1), Priority.ALWAYS);
         game.setRight(rightSide);
         
         game.setBottom(buildStatusBar());
