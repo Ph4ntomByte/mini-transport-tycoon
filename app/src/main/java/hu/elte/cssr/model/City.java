@@ -25,7 +25,7 @@ public class City implements java.io.Serializable {
     private int deliveryCount;
     private float demandTimer;
     private float growthProgress = 0f;
-    private float growthRate = 0.01f;
+    private float growthRate = 0.1f;
     private int maxSize = 50;
     private final Random random;
 
@@ -155,36 +155,6 @@ public class City implements java.io.Serializable {
         expandTile.setType(TileType.CITY);
         occupiedTiles.add(expandTile);
         grow();
-        
-        // Simple road continuity: add internal road between cities if possible
-        int expandX = expandTile.getX();
-        int expandY = expandTile.getY();
-        
-        for (Tile cityTile : occupiedTiles) {
-            if (cityTile == expandTile) continue;
-            
-            int cityX = cityTile.getX();
-            int cityY = cityTile.getY();
-            
-            // Check if adjacent (Manhattan distance = 1)
-            if ((Math.abs(cityX - expandX) == 1 && cityY == expandY) ||
-                (Math.abs(cityY - expandY) == 1 && cityX == expandX)) {
-                
-                // Find the tile between them
-                int midX = (cityX + expandX) / 2;
-                int midY = (cityY + expandY) / 2;
-                
-                if (gameMap.inBounds(midX, midY)) {
-                    Tile midTile = gameMap.getTile(midX, midY);
-                    if (midTile != null && midTile.getType() != TileType.ROAD && 
-                        !occupiedTiles.contains(midTile) && !midTile.hasStop()) {
-                        midTile.setType(TileType.ROAD);
-                        internalRoads.add(midTile);
-                        break;
-                    }
-                }
-            }
-        }
     }
 
     public boolean canExpandTo(Tile tile) {
