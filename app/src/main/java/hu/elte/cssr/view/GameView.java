@@ -60,7 +60,20 @@ public class GameView implements ViewConstants {
         game.setTop(topBar.build());
         game.setLeft(toolbar.build());
         game.setCenter(mapView.build(toolbar));
-        game.setRight(rightPanel.build());
+        
+        VBox rightSide = new VBox(rightPanel.build(), mapView.getMinimap());
+        mapView.getMinimap().setStyle("-fx-border-color: " + C_BORDER + "; -fx-border-width: 1 0 0 0;"); // Canvas doesn't support setStyle easily, wait.
+        // I will just put Minimap in a Pane.
+        Pane minimapContainer = new Pane(mapView.getMinimap());
+        minimapContainer.setStyle(
+            "-fx-background-color: " + C_PANEL + ";" +
+            "-fx-border-color: " + C_BORDER + ";" +
+            "-fx-border-width: 1 0 0 1;"
+        );
+        rightSide = new VBox(rightPanel.build(), minimapContainer);
+        VBox.setVgrow(rightSide.getChildren().get(0), Priority.ALWAYS);
+        game.setRight(rightSide);
+        
         game.setBottom(buildStatusBar());
         game.setStyle("-fx-background-color: " + C_MAP_BG + ";");
 
