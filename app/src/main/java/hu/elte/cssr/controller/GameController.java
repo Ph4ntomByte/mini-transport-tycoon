@@ -9,18 +9,12 @@ import javafx.stage.Stage;
 
 import java.util.List;
 
+/**
+ * Central game orchestrator. Owns game state (GameMap, Economy, TimeManager,
+ * VehicleManager, ForestManager) and drives the JavaFX AnimationTimer game loop.
+ * Build-action logic is delegated to {@link BuildActionHandler}.
+ */
 public class GameController {
-
-    // ── Build costs ───────────────────────────────────────────────────────────
-    private static final int STARTING_CAPITAL        = 500_000;
-    private static final int ROAD_BUILD_COST         =   5_000;
-    private static final int ROAD_FOREST_EXTRA_COST  =   3_000;
-    private static final int ROAD_DEMOLISH_REFUND    =   2_500;
-    private static final int STOP_BUILD_COST         =  10_000;
-    private static final int STOP_DEMOLISH_REFUND    =   5_000;
-    private static final int GARAGE_BUILD_COST       =  25_000;
-    private static final int TRAFFIC_LIGHT_COST      =   8_000;
-    private static final int TRAFFIC_LIGHT_REFUND    =   4_000;
 
     // ── Vehicle purchase prices ───────────────────────────────────────────────
     public static final int MINI_BUS_COST    = 15_000;
@@ -29,26 +23,29 @@ public class GameController {
     public static final int LARGE_TRUCK_COST = 35_000;
 
     // ── State ─────────────────────────────────────────────────────────────────
-    private GameMap        gameMap;
-    private Economy        economy;
-    private TimeManager    timeManager;
-    private VehicleManager vehicleManager;
-    private GameView       currentGameView;
-    private ForestManager  forestManager;
-    private AnimationTimer gameLoop;
-    private long           lastFrameNanos;
-    private boolean        bankruptcyShown = false;
-    private long           lastToastTimeMs = 0;
+    private GameMap           gameMap;
+    private Economy           economy;
+    private TimeManager       timeManager;
+    private VehicleManager    vehicleManager;
+    private GameView          currentGameView;
+    private ForestManager     forestManager;
+    private BuildActionHandler buildHandler;
+    private AnimationTimer    gameLoop;
+    private long              lastFrameNanos;
+    private boolean           bankruptcyShown = false;
+    private long              lastToastTimeMs = 0;
     private static final long TOAST_INTERVAL_MS = 800;
-    private int            pendingIncomeAmt = 0;
-    private String         pendingIncomeLabel = "";
+    private int               pendingIncomeAmt = 0;
+    private String            pendingIncomeLabel = "";
 
     // ── Navigation ────────────────────────────────────────────────────────────
 
+    /** @return true if a game is currently loaded and the GameView is active */
     public boolean hasActiveGame() {
         return currentGameView != null && gameMap != null;
     }
 
+    /** Restores the game scene and resumes the game loop on the given stage. */
     public void resumeGame(Stage stage) {
         if (!hasActiveGame()) return;
 
@@ -62,6 +59,7 @@ public class GameController {
         refreshGameHud();
     }
 
+    /** Shows the main menu on the given stage and stops the game loop. */
     public void showMainMenu(Stage stage) {
         stopGameLoop();
         MainMenuView view = new MainMenuView(stage, this, hasActiveGame());
@@ -70,6 +68,7 @@ public class GameController {
         stage.show();
     }
 
+    /** Shows the new-game setup screen on the given stage. */
     public void showNewGameSetup(Stage stage) {
         NewGameSetupView view = new NewGameSetupView(stage, this);
         javafx.geometry.Rectangle2D screen = javafx.stage.Screen.getPrimary().getVisualBounds();
@@ -81,6 +80,7 @@ public class GameController {
         stage.show();
     }
 
+    /** Shows the load-game screen on the given stage. */
     public void showLoadGame(Stage stage) {
         stopGameLoop();
         SaveManager saveManager = new SaveManager();
@@ -90,6 +90,7 @@ public class GameController {
         stage.setScene(view.createScene());
     }
 
+    /** Shows the save-game screen on the given stage. Does nothing if no active game. */
     public void showSaveGame(Stage stage) {
         if (!hasActiveGame()) return;
 
@@ -101,6 +102,7 @@ public class GameController {
         stage.setScene(view.createScene());
     }
 
+    /** Saves the current game state to the named slot. Shows a toast on success or failure. */
     public void performSave(String saveName) {
         if (!hasActiveGame()) return;
 
@@ -120,6 +122,7 @@ public class GameController {
         }
     }
 
+    /** Loads the game from the named slot and transitions to the game scene. */
     public void performLoad(String saveName, Stage stage) {
         SaveManager sm = new SaveManager();
 
@@ -128,11 +131,16 @@ public class GameController {
 
             stopGameLoop();
 
-            this.gameMap = state.gameMap;
-            this.economy = state.economy;
-            this.timeManager = state.timeManager;
-            this.vehicleManager = state.vehicleManager;
-            this.forestManager = state.forestManager;
+            this.gameMap         = state.gameMap;
+            this.economy         = state.economy;
+            this.timeManager     = state.timeManager;
+            this.vehicleManager  = state.vehicleManager;
+            this.forestManager   = state.forestManager;
+            this.buildHandler    = new BuildActionHandler(gameMap, economy);
+
+            this.vehicleManager.setToastCallback((msg, income) -> {
+                if (currentGameView != null) currentGameView.showToast(msg, income);
+            });
 
             currentGameView = new GameView(stage, this, gameMap, economy);
 
@@ -152,21 +160,28 @@ public class GameController {
             currentGameView.showToast("Game '" + saveName + "' loaded", true);
         } catch (Exception e) {
             e.printStackTrace();
+            if (currentGameView != null) {
+                currentGameView.showToast("Failed to load '" + saveName + "'", false);
+            }
         }
     }
 
+    /** Deletes the named save slot. */
     public void deleteSave(String saveName) {
         new SaveManager().deleteSave(saveName);
     }
 
+    /** Initialises and starts a new game with the given map size. */
     public void startNewGame(Stage stage, MapSize size) {
         stopGameLoop();
 
         this.bankruptcyShown = false;
-        this.economy         = new Economy(STARTING_CAPITAL);
+        this.economy         = new Economy(500_000);
         this.gameMap         = new GameMap(size.width, size.height);
         this.timeManager     = new TimeManager();
         this.vehicleManager  = new VehicleManager();
+        this.buildHandler    = new BuildActionHandler(gameMap, economy);
+
         this.vehicleManager.setToastCallback((msg, income) -> {
             if (currentGameView != null) currentGameView.showToast(msg, income);
         });
@@ -428,6 +443,7 @@ public class GameController {
 
     // ── Speed controls ────────────────────────────────────────────────────────
 
+    /** Pauses the game clock. */
     public void setPaused() {
         if (timeManager != null) {
             timeManager.pause();
@@ -435,6 +451,7 @@ public class GameController {
         }
     }
 
+    /** Sets game speed to 1×. */
     public void setNormalSpeed() {
         if (timeManager != null) {
             timeManager.setSpeed(GameSpeed.NORMAL);
@@ -442,6 +459,7 @@ public class GameController {
         }
     }
 
+    /** Sets game speed to 2×. */
     public void setFastSpeed() {
         if (timeManager != null) {
             timeManager.setSpeed(GameSpeed.FAST);
@@ -449,6 +467,7 @@ public class GameController {
         }
     }
 
+    /** Sets game speed to 4×. */
     public void setVeryFastSpeed() {
         if (timeManager != null) {
             timeManager.setSpeed(GameSpeed.VERY_FAST);
@@ -456,111 +475,129 @@ public class GameController {
         }
     }
 
-    // ── Road ──────────────────────────────────────────────────────────────────
+    // ── Build actions (delegated to BuildActionHandler) ───────────────────────
 
+    /**
+     * Attempts to build a road. Shows a toast with cost or failure reason.
+     *
+     * @return true if road was built successfully
+     */
     public boolean buildRoad(int x, int y) {
-        if (!gameMap.canBuildRoad(x, y)) return false;
-
-        Tile t = gameMap.getTile(x, y);
-        int cost = ROAD_BUILD_COST;
-
-        if (t != null && t.getType() == TileType.FOREST) {
-            cost += ROAD_FOREST_EXTRA_COST;
-        }
-
-        if (economy.getCapital() < cost) return false;
-
-        if (gameMap.buildRoad(x, y)) {
-            economy.deductCost(cost);
-            refreshGameHud();
-
-            if (currentGameView != null) {
-                currentGameView.showToast("-$" + String.format("%,d", cost), false);
-            }
-
-            return true;
-        }
-
-        return false;
+        BuildActionHandler.BuildResult r = buildHandler.buildRoad(x, y);
+        if (currentGameView != null) currentGameView.showToast(r.message(), r.isIncome());
+        if (r.success()) refreshGameHud();
+        return r.success();
     }
 
+    /**
+     * Attempts to demolish the road at (x, y). Shows a toast with refund or failure reason.
+     *
+     * @return true if road was demolished
+     */
     public boolean demolishRoad(int x, int y) {
-        if (!gameMap.canDemolishRoad(x, y)) return false;
-
-        if (gameMap.demolishRoad(x, y)) {
-            economy.addIncome(ROAD_DEMOLISH_REFUND);
-            refreshGameHud();
-
-            if (currentGameView != null) {
-                currentGameView.showToast("+$" + String.format("%,d", ROAD_DEMOLISH_REFUND), true);
-            }
-
-            return true;
-        }
-
-        return false;
+        BuildActionHandler.BuildResult r = buildHandler.demolishRoad(x, y);
+        if (currentGameView != null) currentGameView.showToast(r.message(), r.isIncome());
+        if (r.success()) refreshGameHud();
+        return r.success();
     }
 
-    // ── Stops ─────────────────────────────────────────────────────────────────
-
+    /**
+     * Attempts to place a stop. Shows a toast with cost or failure reason.
+     *
+     * @return true if stop was placed
+     */
     public boolean placeStop(int x, int y) {
-        if (!gameMap.canPlaceStop(x, y)) return false;
-        if (economy.getCapital() < STOP_BUILD_COST) return false;
-
-        if (gameMap.placeStop(x, y)) {
-            economy.deductCost(STOP_BUILD_COST);
-            refreshGameHud();
-
-            if (currentGameView != null) {
-                currentGameView.showToast("-$" + String.format("%,d", STOP_BUILD_COST), false);
-                currentGameView.refreshRightPanel();
-            }
-
-            return true;
-        }
-
-        return false;
-    }
-
-    public boolean removeStop(int x, int y) {
-        if (!gameMap.removeStop(x, y)) return false;
-
-        economy.addIncome(STOP_DEMOLISH_REFUND);
-        refreshGameHud();
-
+        BuildActionHandler.BuildResult r = buildHandler.placeStop(x, y);
         if (currentGameView != null) {
-            currentGameView.showToast("+$" + String.format("%,d", STOP_DEMOLISH_REFUND), true);
-            currentGameView.refreshRightPanel();
+            currentGameView.showToast(r.message(), r.isIncome());
+            if (r.success()) currentGameView.refreshRightPanel();
         }
-
-        return true;
+        if (r.success()) refreshGameHud();
+        return r.success();
     }
 
-    // ── Bridges ───────────────────────────────────────────────────────────────
+    /**
+     * Attempts to remove the stop at (x, y). Shows a toast with refund or failure reason.
+     *
+     * @return true if stop was removed
+     */
+    public boolean removeStop(int x, int y) {
+        BuildActionHandler.BuildResult r = buildHandler.removeStop(x, y);
+        if (currentGameView != null) {
+            currentGameView.showToast(r.message(), r.isIncome());
+            if (r.success()) currentGameView.refreshRightPanel();
+        }
+        if (r.success()) refreshGameHud();
+        return r.success();
+    }
 
+    /**
+     * Attempts to build a bridge of the given type. Shows a toast with cost or failure reason.
+     *
+     * @return true if bridge was built
+     */
     public boolean buildBridge(int x, int y, BridgeType type) {
-        if (economy.getCapital() < type.cost) return false;
-
-        if (gameMap.buildBridge(x, y, type)) {
-            economy.deductCost(type.cost);
-            refreshGameHud();
-
-            if (currentGameView != null) {
-                currentGameView.showToast("-$" + String.format("%,d", type.cost) + " " + type.displayName, false);
-            }
-
-            return true;
-        }
-
-        return false;
+        BuildActionHandler.BuildResult r = buildHandler.buildBridge(x, y, type);
+        if (currentGameView != null) currentGameView.showToast(r.message(), r.isIncome());
+        if (r.success()) refreshGameHud();
+        return r.success();
     }
 
+    /** @return true if the player can afford and the tile is valid for a bridge */
     public boolean canBuildBridge(int x, int y, BridgeType type) {
-        return economy.getCapital() >= type.cost && gameMap.canBuildBridge(x, y, type);
+        return buildHandler.canBuildBridge(x, y, type);
+    }
+
+    /**
+     * Attempts to build a garage. Shows a toast with cost or failure reason.
+     *
+     * @return true if garage was built
+     */
+    public boolean buildGarage(int x, int y) {
+        BuildActionHandler.BuildResult r = buildHandler.buildGarage(x, y);
+        if (currentGameView != null) {
+            currentGameView.showToast(r.message(), r.isIncome());
+            if (r.success()) currentGameView.refreshRightPanel();
+        }
+        if (r.success()) refreshGameHud();
+        return r.success();
+    }
+
+    /** @return true if the player can afford and the tile is valid for a garage */
+    public boolean canBuildGarage(int x, int y) {
+        return buildHandler.canBuildGarage(x, y);
+    }
+
+    /**
+     * Attempts to place a traffic light. Shows a toast with cost or failure reason.
+     *
+     * @return true if traffic light was placed
+     */
+    public boolean placeTrafficLight(int x, int y) {
+        BuildActionHandler.BuildResult r = buildHandler.placeTrafficLight(x, y);
+        if (currentGameView != null) currentGameView.showToast(r.message(), r.isIncome());
+        if (r.success()) refreshGameHud();
+        return r.success();
+    }
+
+    /**
+     * Removes the traffic light at (x, y). Shows a toast with refund or failure reason.
+     *
+     * @return true if traffic light was removed
+     */
+    public boolean removeTrafficLight(int x, int y) {
+        BuildActionHandler.BuildResult r = buildHandler.removeTrafficLight(x, y);
+        if (currentGameView != null) currentGameView.showToast(r.message(), r.isIncome());
+        if (r.success()) refreshGameHud();
+        return r.success();
     }
 
     // ── Routes ────────────────────────────────────────────────────────────────
 
+    /**
+     * Creates a circular route through the given stops. Returns null if stops are not
+     * all connected by road paths.
+     */
     public Route createRoute(List<Stop> stops) {
         Route route = gameMap.createRoute(stops);
 
@@ -571,6 +608,9 @@ public class GameController {
         return route;
     }
 
+    /**
+     * Deletes the given route and removes its assigned vehicle (if any).
+     */
     public void deleteRoute(Route route) {
         if (route.getAssignedVehicle() != null) {
             vehicleManager.removeVehicle(route.getAssignedVehicle());
@@ -605,12 +645,21 @@ public class GameController {
         };
     }
 
-    // NEW: buy vehicle into a specific garage
+    /**
+     * Purchases a vehicle of the given type and places it in the specified garage.
+     * Shows a toast with cost or failure reason.
+     *
+     * @return the new vehicle, or null if purchase failed
+     */
     public Vehicle buyVehicleForGarage(Garage garage, String vehicleType, GoodsType goodsType) {
         if (garage == null) return null;
 
         int cost = getVehicleCost(vehicleType);
-        if (economy.getCapital() < cost) return null;
+        if (economy.getCapital() < cost) {
+            if (currentGameView != null)
+                currentGameView.showToast("Not enough funds to buy " + vehicleType, false);
+            return null;
+        }
 
         Vehicle v = createVehicleInstance(vehicleType, goodsType);
         if (v == null) return null;
@@ -630,50 +679,58 @@ public class GameController {
         return v;
     }
 
-    // NEW: assign an existing vehicle to a route
+    /**
+     * Assigns an existing garage vehicle to the given route.
+     *
+     * @return true if assignment succeeded
+     */
     public boolean assignVehicleToRoute(Vehicle vehicle, Route route) {
-    if (vehicle == null || route == null) return false;
-    if (route.getStops().size() < 2) return false;
-    if (route.getAssignedVehicle() != null) return false;
+        if (vehicle == null || route == null) return false;
+        if (route.getStops().size() < 2) return false;
+        if (route.getAssignedVehicle() != null) return false;
 
-    // 🔥 ensure vehicle is not already on another route
-    if (vehicle.getCurrentRoute() != null) {
-        vehicle.getCurrentRoute().assignVehicle(null);
-    }
-
-    Stop first = route.getStops().get(0);
-
-    vehicle.setCurrentRoute(route);
-    vehicle.setCurrentTargetStop(first);
-
-    vehicle.setOnDeliveryCallback((g, amount) -> {
-        if (g == GoodsType.PASSENGERS && vehicle.getCurrentTargetStop() != null
-                && isAdjacentToCity(vehicle.getCurrentTargetStop())) {
-
-            int income = amount * 200;
-            economy.addIncome(income);
-
-            if (currentGameView != null) {
-                currentGameView.showToast(
-                        amount + " passengers arrived  +$" + String.format("%,d", income),
-                        true
-                );
-            }
-
-            refreshGameHud();
+        if (vehicle.getCurrentRoute() != null) {
+            vehicle.getCurrentRoute().assignVehicle(null);
         }
-    });
 
-    route.assignVehicle(vehicle);
+        Stop first = route.getStops().get(0);
 
-    if (currentGameView != null) {
-        currentGameView.refreshRightPanel();
+        vehicle.setCurrentRoute(route);
+        vehicle.setCurrentTargetStop(first);
+
+        vehicle.setOnDeliveryCallback((g, amount) -> {
+            if (g == GoodsType.PASSENGERS && vehicle.getCurrentTargetStop() != null
+                    && isAdjacentToCity(vehicle.getCurrentTargetStop())) {
+
+                int income = amount * 200;
+                economy.addIncome(income);
+
+                if (currentGameView != null) {
+                    currentGameView.showToast(
+                            amount + " passengers arrived  +$" + String.format("%,d", income),
+                            true
+                    );
+                }
+
+                refreshGameHud();
+            }
+        });
+
+        route.assignVehicle(vehicle);
+
+        if (currentGameView != null) {
+            currentGameView.refreshRightPanel();
+        }
+
+        return true;
     }
 
-    return true;
-}
-
-    // Keep old method working so older UI does not instantly break
+    /**
+     * Buys a vehicle and immediately assigns it to the given route using the first garage.
+     * Legacy helper — prefer {@link #buyVehicleForGarage} + {@link #assignVehicleToRoute}.
+     *
+     * @return true if purchase and assignment both succeeded
+     */
     public boolean buyAndAssignVehicle(Route route, String vehicleType, GoodsType goodsType) {
         if (route == null) return false;
         if (gameMap.getGarages().isEmpty()) return false;
@@ -685,148 +742,103 @@ public class GameController {
         return assignVehicleToRoute(vehicle, route);
     }
 
-
-
+    /**
+     * Removes the vehicle assigned to the given route from the simulation.
+     */
     public void removeVehicleFromRoute(Route route) {
-    if (route == null) return;
+        if (route == null) return;
 
-    Vehicle v = route.getAssignedVehicle();
-    if (v != null) {
-        vehicleManager.removeVehicle(v);
-
-        if (currentGameView != null) {
-            currentGameView.refreshRightPanel();
-        }
-    }
-
-    refreshGameHud();
-}
-
-public boolean sellVehicle(Vehicle vehicle) {
-    if (vehicle == null) return false;
-
-    vehicleManager.removeVehicle(vehicle);
-
-    // 🔥 consistent refund
-    int baseCost = switch (vehicle.getTypeName()) {
-        case "MiniBus"    -> MINI_BUS_COST;
-        case "CoachBus"   -> COACH_BUS_COST;
-        case "SmallTruck" -> SMALL_TRUCK_COST;
-        case "LargeTruck" -> LARGE_TRUCK_COST;
-        default           -> 0;
-    };
-
-    int refund = (int) (baseCost * 0.5f);
-    economy.addIncome(refund);
-
-    if (currentGameView != null) {
-        currentGameView.showToast("+$" + String.format("%,d", refund) + " Vehicle Sold", true);
-        currentGameView.refreshRightPanel();
-    }
-
-    refreshGameHud();
-    return true;
-}
-
-    // ── Traffic Lights ────────────────────────────────────────────────────────
-
-    public boolean placeTrafficLight(int x, int y) {
-        if (!gameMap.canPlaceTrafficLight(x, y)) return false;
-        if (economy.getCapital() < TRAFFIC_LIGHT_COST) return false;
-
-        if (gameMap.placeTrafficLight(x, y)) {
-            economy.deductCost(TRAFFIC_LIGHT_COST);
-            refreshGameHud();
-
-            if (currentGameView != null) {
-                currentGameView.showToast("-$" + String.format("%,d", TRAFFIC_LIGHT_COST) + " Traffic Light", false);
-            }
-
-            return true;
-        }
-
-        return false;
-    }
-
-    public boolean removeTrafficLight(int x, int y) {
-        if (!gameMap.removeTrafficLight(x, y)) return false;
-
-        economy.addIncome(TRAFFIC_LIGHT_REFUND);
-        refreshGameHud();
-
-        if (currentGameView != null) {
-            currentGameView.showToast("+$" + String.format("%,d", TRAFFIC_LIGHT_REFUND), true);
-        }
-
-        return true;
-    }
-
-    // ── Garage ────────────────────────────────────────────────────────────────
-
-    public boolean buildGarage(int x, int y) {
-        if (!gameMap.canPlaceGarage(x, y)) return false;
-        if (economy.getCapital() < GARAGE_BUILD_COST) return false;
-
-        if (gameMap.placeGarage(x, y)) {
-            economy.deductCost(GARAGE_BUILD_COST);
-            refreshGameHud();
+        Vehicle v = route.getAssignedVehicle();
+        if (v != null) {
+            vehicleManager.removeVehicle(v);
 
             if (currentGameView != null) {
                 currentGameView.refreshRightPanel();
             }
-
-            return true;
         }
 
-        return false;
+        refreshGameHud();
     }
 
-    public boolean canBuildGarage(int x, int y) {
-        return economy.getCapital() >= GARAGE_BUILD_COST && gameMap.canPlaceGarage(x, y);
+    /**
+     * Sells the given vehicle for 50% of its purchase price.
+     *
+     * @return true if sale succeeded
+     */
+    public boolean sellVehicle(Vehicle vehicle) {
+        if (vehicle == null) return false;
+
+        vehicleManager.removeVehicle(vehicle);
+
+        int baseCost = switch (vehicle.getTypeName()) {
+            case "MiniBus"    -> MINI_BUS_COST;
+            case "CoachBus"   -> COACH_BUS_COST;
+            case "SmallTruck" -> SMALL_TRUCK_COST;
+            case "LargeTruck" -> LARGE_TRUCK_COST;
+            default           -> 0;
+        };
+
+        int refund = (int) (baseCost * 0.5f);
+        economy.addIncome(refund);
+
+        if (currentGameView != null) {
+            currentGameView.showToast("+$" + String.format("%,d", refund) + " Vehicle Sold", true);
+            currentGameView.refreshRightPanel();
+        }
+
+        refreshGameHud();
+        return true;
     }
 
     // ── Accessors ─────────────────────────────────────────────────────────────
 
+    /** @return the current game map */
     public GameMap getGameMap() {
         return gameMap;
     }
 
+    /** @return the vehicle manager */
     public VehicleManager getVehicleManager() {
         return vehicleManager;
     }
 
+    /** @return the time manager */
     public TimeManager getTimeManager() {
         return timeManager;
     }
 
+    /** @return the player's current capital */
     public float getCapital() {
         return economy.getCapital();
     }
 
+    /** @return true if the player can afford a road and the tile is valid */
     public boolean canBuildRoad(int x, int y) {
-        return economy.getCapital() >= ROAD_BUILD_COST && gameMap.canBuildRoad(x, y);
+        return buildHandler.canBuildRoad(x, y);
     }
 
+    /** @return true if the road can be demolished */
     public boolean canDemolishRoad(int x, int y) {
-        return gameMap.canDemolishRoad(x, y);
+        return buildHandler.canDemolishRoad(x, y);
     }
 
+    /** @return true if a stop can be placed here with current funds */
     public boolean canPlaceStop(int x, int y) {
-        return economy.getCapital() >= STOP_BUILD_COST && gameMap.canPlaceStop(x, y);
+        return buildHandler.canPlaceStop(x, y);
     }
 
+    /** @return true if there is a removable stop at (x, y) */
     public boolean canRemoveStop(int x, int y) {
-        Tile tile = gameMap.getTile(x, y);
-        return tile != null && tile.getType() == TileType.ROAD && tile.hasStop();
+        return buildHandler.canRemoveStop(x, y);
     }
 
+    /** @return true if a traffic light can be placed here with current funds */
     public boolean canPlaceTrafficLight(int x, int y) {
-        return economy.getCapital() >= TRAFFIC_LIGHT_COST && gameMap.canPlaceTrafficLight(x, y);
+        return buildHandler.canPlaceTrafficLight(x, y);
     }
 
+    /** @return true if there is a traffic light to remove at (x, y) */
     public boolean canRemoveTrafficLight(int x, int y) {
-        Tile tile = gameMap.getTile(x, y);
-        return tile != null && tile.hasTrafficLight();
+        return buildHandler.canRemoveTrafficLight(x, y);
     }
 }
-

@@ -7,6 +7,11 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * An industrial facility that produces goods and optionally consumes input goods.
+ * Raw producers (e.g. Iron Mine) accumulate stock automatically; processors
+ * (e.g. Steel Works) consume input stock before producing output.
+ */
 public class IndustrialFacility implements java.io.Serializable {
     private static int nextId = 1;
 

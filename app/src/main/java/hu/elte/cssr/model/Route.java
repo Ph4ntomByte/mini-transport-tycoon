@@ -5,6 +5,10 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * An ordered circular list of stops visited by a single assigned vehicle.
+ * {@link #getNextStop(Stop)} wraps around so vehicles loop indefinitely.
+ */
 public class Route implements java.io.Serializable {
     private final List<Stop> stops;
     private Vehicle assignedVehicle;

@@ -7,6 +7,11 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * A bus/truck stop placed on a road tile adjacent to a city or facility.
+ * Tracks waiting goods per type. When {@code loadingAllowed} is false the stop
+ * is delivery-only (next to a consuming facility — vehicles drop off but do not pick up).
+ */
 public class Stop implements java.io.Serializable {
     private final Tile tile;
     private final List<Route> routes;

@@ -2,6 +2,10 @@ package hu.elte.cssr.model;
 
 import java.io.Serializable;
 
+/**
+ * Tracks the player's capital, total income, and total expenses.
+ * Bankruptcy occurs when capital drops to 0 or below.
+ */
 public class Economy implements java.io.Serializable {
     private float capital;
     private float totalIncome;

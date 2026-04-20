@@ -3,6 +3,10 @@ package hu.elte.cssr.model;
 import java.io.Serializable;
 import java.util.List;
 
+/**
+ * Serialisable snapshot of all game state used for save/load.
+ * All fields are immutable final references to the live model objects.
+ */
 public class GameState implements Serializable {
     private static final long serialVersionUID = 1L;
 

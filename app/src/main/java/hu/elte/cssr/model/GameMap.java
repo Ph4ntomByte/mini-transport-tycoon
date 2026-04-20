@@ -11,6 +11,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 
+/**
+ * Core map model. Owns the {@link Tile} grid and all entity registries (roads, stops,
+ * routes, cities, facilities, garages, traffic lights). Provides BFS pathfinding,
+ * placement/demolition logic, and bridge building.
+ */
 public class GameMap implements java.io.Serializable {
     private final int width;
     private final int height;

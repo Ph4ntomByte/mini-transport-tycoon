@@ -6,6 +6,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
+/**
+ * Manages forest tile growth and spreading. Trees grow every {@code GROWTH_INTERVAL} seconds
+ * and spread to adjacent empty tiles every {@code SPREAD_INTERVAL} seconds.
+ */
 public class ForestManager implements java.io.Serializable {
 
     public static final int MAX_TREES = 4;
