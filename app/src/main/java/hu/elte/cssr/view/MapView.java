@@ -20,6 +20,7 @@ class MapView implements ViewConstants {
 
     private Canvas mapCanvas;
     private Pane   mapViewport;
+    private Minimap minimap;
 
     private double  panX = 0, panY = 0;
     private double  dragAnchorX, dragAnchorY;
@@ -40,10 +41,18 @@ class MapView implements ViewConstants {
         this.renderer      = new MapRenderer(gameMap);
         this.statusUpdater = statusUpdater;
         this.cursorUpdater = cursorUpdater;
+        
+        this.minimap = new Minimap(gameMap, 230, (mx, my) -> {
+            panX = clampPanX(-mx + mapViewport.getWidth() / 2.0);
+            panY = clampPanY(-my + mapViewport.getHeight() / 2.0);
+            applyTransform();
+        });
     }
 
     void setVehicleManager(VehicleManager vm) { renderer.setVehicleManager(vm); }
     void setTrafficLightConfigOpener(Consumer<hu.elte.cssr.model.TrafficLight> opener) { this.trafficLightConfigOpener = opener; }
+
+    Minimap getMinimap() { return minimap; }
 
     void startRouteBuild(Runnable onFinished) {
         buildingRoute = true;
@@ -140,6 +149,7 @@ class MapView implements ViewConstants {
         if (mapCanvas == null) return;
         renderer.setPendingStops(buildingRoute ? pendingStops : java.util.List.of());
         renderer.drawMap(mapCanvas.getGraphicsContext2D());
+        if (minimap != null) minimap.render();
     }
 
     private boolean handleBridgeClick(int tx, int ty, BridgeType type) {
@@ -219,6 +229,10 @@ class MapView implements ViewConstants {
     private void applyTransform() {
         mapCanvas.setTranslateX(panX);
         mapCanvas.setTranslateY(panY);
+        
+        if (minimap != null && mapViewport != null) {
+            minimap.updateViewport(-panX, -panY, mapViewport.getWidth(), mapViewport.getHeight());
+        }
     }
 
     private void centreView() {
