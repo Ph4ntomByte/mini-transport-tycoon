@@ -2,111 +2,232 @@ package hu.elte.cssr.model;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 class VehicleManagerTest {
-    private VehicleManager manager;
+
+    private VehicleManager vm;
     private GameMap map;
 
     @BeforeEach
     void setUp() {
-        manager = new VehicleManager();
+        vm  = new VehicleManager();
         map = new GameMap(20, 20);
+        for (int x = 5; x <= 12; x++) map.buildRoad(x, 5);
+    }
+
+
+    @Test
+    void addVehicleIncreasesCount() {
+        vm.addVehicle(new MiniBus());
+        assertEquals(1, vm.getVehicles().size());
     }
 
     @Test
-    void addAndRemoveVehicle() {
-        SmallTruck truck = new SmallTruck();
-        manager.addVehicle(truck);
-        assertEquals(1, manager.getVehicles().size());
-        manager.removeVehicle(truck);
-        assertEquals(0, manager.getVehicles().size());
+    void removeVehicleDecreasesCount() {
+        MiniBus bus = new MiniBus();
+        vm.addVehicle(bus);
+        vm.removeVehicle(bus);
+        assertEquals(0, vm.getVehicles().size());
     }
 
     @Test
-    void getVehiclesOnTile() {
-        Tile tile = new Tile(3, 3);
-        SmallTruck truck = new SmallTruck();
-        truck.setCurrentTile(tile);
-        manager.addVehicle(truck);
+    void removeVehicleCleansUpRouteGarageAndTile() {
+        Stop s1 = map.buildStop(5, 5);
+        Stop s2 = map.buildStop(12, 5);
+        Route route = map.createRoute(List.of(s1, s2));
+        MiniBus bus = new MiniBus();
+        bus.setCurrentTile(s1.getTile());
+        Garage garage = new Garage(map.getTile(6, 5));
+        garage.addVehicle(bus);
+        route.assignVehicle(bus);
 
-        List<Vehicle> onTile = manager.getVehiclesOnTile(tile);
-        assertEquals(1, onTile.size());
-        assertEquals(truck, onTile.get(0));
+        vm.addVehicle(bus);
+        vm.removeVehicle(bus);
+
+        assertNull(bus.getCurrentTile());
+        assertNull(bus.getCurrentRoute());
+        assertNull(bus.getHomeGarage());
+        assertNull(route.getAssignedVehicle());
+        assertEquals(0, garage.getVehicles().size());
+        assertTrue(vm.getVehiclesOnTile(s1.getTile()).isEmpty());
     }
 
     @Test
-    void canEnterTileBlocksSameDirection() {
-        map.buildRoad(0, 0);
-        map.buildRoad(1, 0);
-        map.buildRoad(2, 0);
+    void getVehiclesReturnsAll() {
+        vm.addVehicle(new MiniBus());
+        vm.addVehicle(new SmallTruck());
+        assertEquals(2, vm.getVehicles().size());
+    }
 
-        Tile targetTile = map.getTile(1, 0);
 
-        SmallTruck truck1 = new SmallTruck();
-        truck1.setCurrentTile(map.getTile(0, 0));
-
-        Stop s1 = new Stop(map.getTile(0, 0));
-        Stop s2 = new Stop(map.getTile(2, 0));
-        Route route = new Route();
-        route.addStop(s1);
-        route.addStop(s2);
-        truck1.setCurrentRoute(route);
-        truck1.setCurrentTargetStop(s2);
-        truck1.setPath(List.of(map.getTile(0, 0), map.getTile(1, 0), map.getTile(2, 0)));
-
-        truck1.update(1.5f, manager);
-        assertEquals(targetTile, truck1.getCurrentTile());
-        assertEquals(Direction.EAST, truck1.getTravelDirection());
-
-        manager.addVehicle(truck1);
-
-        SmallTruck truck2 = new SmallTruck();
-        assertFalse(manager.canEnterTile(truck2, targetTile, Direction.EAST));
+    @Test
+    void isTurningFalseByDefault() {
+        MiniBus bus = new MiniBus();
+        vm.addVehicle(bus);
+        assertFalse(vm.isTurning(bus.getId()));
     }
 
     @Test
-    void canEnterTileAllowsDifferentDirection() {
-        map.buildRoad(0, 0);
-        map.buildRoad(1, 0);
-        map.buildRoad(2, 0);
+    void setTurningTrueAndFalse() {
+        MiniBus bus = new MiniBus();
+        vm.addVehicle(bus);
+        vm.setTurning(bus.getId(), true);
+        assertTrue(vm.isTurning(bus.getId()));
+        vm.setTurning(bus.getId(), false);
+        assertFalse(vm.isTurning(bus.getId()));
+    }
 
-        Tile targetTile = map.getTile(1, 0);
+    @Test
+    void turningVehicleSkipsMovementUpdate() {
+        Stop s1 = map.buildStop(5, 5);
+        Stop s2 = map.buildStop(12, 5);
+        Route route = map.createRoute(List.of(s1, s2));
+        MiniBus bus = new MiniBus();
+        bus.setCurrentTile(s1.getTile());
+        bus.setCurrentTargetStop(s2);
+        bus.setPath(map.findPath(s1.getTile(), s2.getTile()));
+        route.assignVehicle(bus);
+        vm.addVehicle(bus);
+        vm.setTurning(bus.getId(), true);
+        float before = bus.getMoveProgress();
+        vm.updateAll(1.0f, map);
+        assertEquals(before, bus.getMoveProgress(), 0.001f);
+    }
 
-        SmallTruck truck1 = new SmallTruck();
-        truck1.setCurrentTile(map.getTile(0, 0));
-        Stop s1 = new Stop(map.getTile(0, 0));
-        Stop s2 = new Stop(map.getTile(2, 0));
-        Route route = new Route();
-        route.addStop(s1);
-        route.addStop(s2);
-        truck1.setCurrentRoute(route);
-        truck1.setCurrentTargetStop(s2);
-        truck1.setPath(List.of(map.getTile(0, 0), map.getTile(1, 0), map.getTile(2, 0)));
-        truck1.update(1.5f, manager);
 
-        manager.addVehicle(truck1);
+    @Test
+    void updateAllComputesPathWhenMissing() {
+        Stop s1 = map.buildStop(5, 5);
+        Stop s2 = map.buildStop(12, 5);
+        Route route = map.createRoute(List.of(s1, s2));
+        MiniBus bus = new MiniBus();
+        bus.setCurrentTile(s1.getTile());
+        bus.setCurrentTargetStop(s2);
+        // No path set — updateAll should compute it
+        route.assignVehicle(bus);
+        vm.addVehicle(bus);
+        vm.updateAll(0.01f, map);
+        assertNotNull(bus.getPath());
+    }
 
-        SmallTruck truck2 = new SmallTruck();
-        assertTrue(manager.canEnterTile(truck2, targetTile, Direction.NORTH));
+    @Test
+    void updateAllDoesNotComputePathWhenAlreadySet() {
+        Stop s1 = map.buildStop(5, 5);
+        Stop s2 = map.buildStop(12, 5);
+        Route route = map.createRoute(List.of(s1, s2));
+        MiniBus bus = new MiniBus();
+        bus.setCurrentTile(s1.getTile());
+        bus.setCurrentTargetStop(s2);
+        List<Tile> path = map.findPath(s1.getTile(), s2.getTile());
+        bus.setPath(path);
+        route.assignVehicle(bus);
+        vm.addVehicle(bus);
+        vm.updateAll(0.01f, map);
+        assertEquals(path, bus.getPath());
+    }
+
+    @Test
+    void updateAllMovesVehicleAlongPath() {
+        Stop s1 = map.buildStop(5, 5);
+        Stop s2 = map.buildStop(12, 5);
+        Route route = map.createRoute(List.of(s1, s2));
+        MiniBus bus = new MiniBus();
+        bus.setCurrentTile(s1.getTile());
+        bus.setCurrentTargetStop(s2);
+        bus.setPath(map.findPath(s1.getTile(), s2.getTile()));
+        route.assignVehicle(bus);
+        vm.addVehicle(bus);
+        Tile start = bus.getCurrentTile();
+        for (int i = 0; i < 20; i++) vm.updateAll(1.0f, map);
+        assertNotEquals(start, bus.getCurrentTile());
+    }
+
+    @Test
+    void vehicleWithNoRouteNotMoved() {
+        MiniBus bus = new MiniBus();
+        bus.setCurrentTile(map.getTile(5, 5));
+        vm.addVehicle(bus);
+        Tile before = bus.getCurrentTile();
+        vm.updateAll(5.0f, map);
+        assertEquals(before, bus.getCurrentTile());
+    }
+
+
+    @Test
+    void updateAllAdvancesToNextStopAtEndOfPath() {
+        Stop s1 = map.buildStop(5, 5);
+        Stop s2 = map.buildStop(12, 5);
+        Route route = map.createRoute(List.of(s1, s2));
+        MiniBus bus = new MiniBus();
+        bus.setCurrentTile(s1.getTile());
+        bus.setCurrentTargetStop(s2);
+        bus.setPath(map.findPath(s1.getTile(), s2.getTile()));
+        route.assignVehicle(bus);
+        vm.addVehicle(bus);
+        // Drive all the way to s2
+        for (int i = 0; i < 30; i++) vm.updateAll(1.0f, map);
+        // After arriving at s2, vehicle should now target s1 (circular route)
+        assertEquals(s1, bus.getCurrentTargetStop());
+    }
+
+
+    @Test
+    void getVehiclesOnTileReturnsCorrectVehicles() {
+        Tile t1 = map.getTile(5, 5);
+        Tile t2 = map.getTile(6, 5);
+        MiniBus a = new MiniBus(); a.setCurrentTile(t1);
+        MiniBus b = new MiniBus(); b.setCurrentTile(t2);
+        vm.addVehicle(a);
+        vm.addVehicle(b);
+        assertEquals(1, vm.getVehiclesOnTile(t1).size());
+        assertEquals(a, vm.getVehiclesOnTile(t1).get(0));
+    }
+
+    @Test
+    void getVehiclesOnTileReturnsEmptyForUnoccupiedTile() {
+        assertTrue(vm.getVehiclesOnTile(map.getTile(5, 5)).isEmpty());
     }
 
     @Test
     void canEnterEmptyTile() {
-        Tile tile = new Tile(5, 5);
-        SmallTruck truck = new SmallTruck();
-        assertTrue(manager.canEnterTile(truck, tile, Direction.EAST));
+        assertTrue(vm.canEnterTile(new MiniBus(), map.getTile(8, 5), Direction.EAST));
     }
 
     @Test
-    void vehicleSelfDoesNotBlockItself() {
-        Tile tile = new Tile(5, 5);
-        SmallTruck truck = new SmallTruck();
-        truck.setCurrentTile(tile);
-        manager.addVehicle(truck);
-        assertTrue(manager.canEnterTile(truck, tile, Direction.EAST));
+    void blockedByTwoOtherVehicles() {
+        Tile tile = map.getTile(8, 5);
+        MiniBus a = new MiniBus(); a.setCurrentTile(tile);
+        MiniBus b = new MiniBus(); b.setCurrentTile(tile);
+        MiniBus c = new MiniBus();
+        vm.addVehicle(a); vm.addVehicle(b);
+        assertFalse(vm.canEnterTile(c, tile, Direction.NORTH));
+    }
+
+    @Test
+    void fasterVehicleCanEnterBehindSlower() {
+        Tile tile = map.getTile(8, 5);
+        LargeTruck slow = new LargeTruck(); // speed 0.7
+        slow.setCurrentTile(tile);
+        vm.addVehicle(slow);
+        SmallTruck fast = new SmallTruck(); // speed 1.0 > 0.7
+        assertTrue(vm.canEnterTile(fast, tile, Direction.EAST));
+    }
+
+    @Test
+    void oppositeDirectionAllowedOnSameTile() {
+        Tile tile = map.getTile(8, 5);
+        MiniBus eastBus = new MiniBus();
+        eastBus.setCurrentTile(tile);
+        vm.addVehicle(eastBus);
+        MiniBus westBus = new MiniBus();
+        // WEST is opposite direction — different lane, allowed
+        assertTrue(vm.canEnterTile(westBus, tile, Direction.WEST));
+    }
+
+    @Test
+    void toastCallbackCanBeSet() {
+        assertDoesNotThrow(() -> vm.setToastCallback((msg, income) -> {}));
     }
 }

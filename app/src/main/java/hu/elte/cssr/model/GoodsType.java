@@ -1,5 +1,8 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
+/** All transportable goods and passenger types. Each type carries a delivery {@code fee}. */
 public enum GoodsType {
     IRON_ORE(100),
     WOOD(100),

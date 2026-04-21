@@ -1,8 +1,14 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 import java.util.Random;
 
-public class WaterGenerator {
+/**
+ * Procedural terrain generator for water features. Generates lakes (circular wobbled blobs)
+ * and rivers (random-drift horizontal or vertical paths) using a seeded RNG.
+ */
+public class WaterGenerator implements java.io.Serializable {
 
     private final GameMap map;
     private final Random  rng;

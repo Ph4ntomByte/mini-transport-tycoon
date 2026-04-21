@@ -1,6 +1,12 @@
 package hu.elte.cssr.model;
 
-public class TimeManager {
+import java.io.Serializable;
+
+/**
+ * Tick-based simulation clock. Accumulates scaled real-time seconds and converts
+ * them to discrete ticks (10 ticks/sec at 1×). Supports PAUSED/NORMAL/FAST/VERY_FAST speeds.
+ */
+public class TimeManager implements java.io.Serializable {
     public static final float TICK_DURATION_SECONDS = 0.1f; // 10 ticks/sec at 1×
 
     private GameSpeed speed;

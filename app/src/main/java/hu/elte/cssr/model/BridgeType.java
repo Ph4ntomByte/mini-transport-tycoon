@@ -1,5 +1,11 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
+/**
+ * Available bridge types with varying cost, maximum water span, and speed limits.
+ * Span is measured in tiles; the bridge cannot be built if the water body is wider.
+ */
 public enum BridgeType {
     WOODEN("Wooden Bridge", 2_000, 3, 0.6f),
     STONE ("Stone Bridge",  6_000, 6, 1.0f),

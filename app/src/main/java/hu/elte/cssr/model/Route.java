@@ -1,9 +1,15 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 import java.util.ArrayList;
 import java.util.List;
 
-public class Route {
+/**
+ * An ordered circular list of stops visited by a single assigned vehicle.
+ * {@link #getNextStop(Stop)} wraps around so vehicles loop indefinitely.
+ */
+public class Route implements java.io.Serializable {
     private final List<Stop> stops;
     private Vehicle assignedVehicle;
 
@@ -37,9 +43,16 @@ public class Route {
     }
 
     public void assignVehicle(Vehicle vehicle) {
-        this.assignedVehicle = vehicle;
-        if (vehicle != null) {
-            vehicle.setCurrentRoute(this);
-        }
+
+    // detach old vehicle safely
+    if (this.assignedVehicle != null) {
+        this.assignedVehicle.setCurrentRoute(null);
     }
+
+    this.assignedVehicle = vehicle;
+
+    if (vehicle != null) {
+        vehicle.setCurrentRoute(this);
+    }
+}
 }

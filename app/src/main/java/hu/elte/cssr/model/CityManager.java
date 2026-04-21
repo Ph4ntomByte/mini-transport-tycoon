@@ -1,9 +1,16 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
 import java.util.ArrayList;
 import java.util.List;
 
-public class CityManager {
+/**
+ * Simple list manager for {@link City} instances.
+ * Note: GameController accesses cities directly via {@code GameMap.getCities()};
+ * this class exists for potential future use.
+ */
+public class CityManager implements java.io.Serializable {
     private final List<City> cities;
 
     public CityManager() {
@@ -24,9 +31,9 @@ public class CityManager {
         return cities;
     }
 
-    public void updateAll(float deltaTime) {
+    public void updateAll(float deltaTime, GameMap gameMap) {
         for (City city : cities) {
-            city.update(deltaTime);
+            city.update(deltaTime, gameMap);
         }
     }
 

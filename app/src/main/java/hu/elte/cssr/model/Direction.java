@@ -1,5 +1,8 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
+
+/** Cardinal movement directions on the tile grid, with pixel deltas and opposite-direction lookup. */
 public enum Direction {
     NORTH(0, -1),
     SOUTH(0, 1),

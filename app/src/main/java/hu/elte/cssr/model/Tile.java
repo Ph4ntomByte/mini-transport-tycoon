@@ -1,12 +1,19 @@
 package hu.elte.cssr.model;
 
-public class Tile {
+import java.io.Serializable;
+
+/**
+ * A single cell in the game grid. Holds the tile type, optional stop/traffic-light flags,
+ * tree count (for FOREST tiles), and bridge type (for BRIDGE tiles).
+ */
+public class Tile implements java.io.Serializable {
     private final int x;
     private final int y;
     private TileType type;
     private boolean hasStop;
     private int treeCount  = 0;
     private BridgeType bridgeType = null;
+    private TrafficLight trafficLight = null;
 
     public Tile(int x, int y) {
         this.x = x;
@@ -31,4 +38,8 @@ public class Tile {
 
     public boolean isPassable() { return type != TileType.WATER; }
     public boolean isRoad() { return type == TileType.ROAD; }
+
+    public TrafficLight getTrafficLight() { return trafficLight; }
+    public void setTrafficLight(TrafficLight tl) { this.trafficLight = tl; }
+    public boolean hasTrafficLight() { return trafficLight != null; }
 }

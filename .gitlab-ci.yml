@@ -18,32 +18,32 @@ build:
   script:
     - chmod +x ./gradlew
     - ./gradlew :app:compileJava --no-daemon
-  artifacts:
-    paths:
-      - app/build/classes/
-    expire_in: 1 hour
-  only:
-    - branches
 
-# test:
-#   stage: test
-#   image: eclipse-temurin:21-jdk
-#   script:
-#     - chmod +x ./gradlew
-#     - ./gradlew :app:test --no-daemon
-#   artifacts:
-#     when: always
-#     reports:
-#       junit: app/build/test-results/test/*.xml
-#     paths:
-#       - app/build/reports/tests/
-#     expire_in: 1 week
-#   only:
-#     - branches
+test:
+  stage: test
+  image: eclipse-temurin:21-jdk
+  script:
+    - chmod +x ./gradlew
+    - ./gradlew :app:test :app:jacocoTestReport :app:jacocoTestCoverageVerification --no-daemon
+  coverage: '/Methods\s*:\s*(\d+(?:\.\d+)?)%/'
+  artifacts:
+    when: always
+    reports:
+      junit: app/build/test-results/test/*.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: app/build/reports/jacoco/test/cobertura.xml
+    paths:
+      - app/build/reports/tests/
+      - app/build/reports/jacoco/
+    expire_in: 1 week
 
 deploy:
   stage: deploy
   image: eclipse-temurin:21-jdk
+  needs:
+    - job: test
+      artifacts: false
   script:
     - chmod +x ./gradlew
     - ./gradlew :app:jar --no-daemon
@@ -51,6 +51,3 @@ deploy:
     paths:
       - app/build/libs/*.jar
     expire_in: 1 week
-  # only:
-  #   - master
-  #   - main

@@ -1,9 +1,18 @@
 package hu.elte.cssr.model;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.io.Serializable;
 
-public class IndustrialFacility {
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * An industrial facility that produces goods and optionally consumes input goods.
+ * Raw producers (e.g. Iron Mine) accumulate stock automatically; processors
+ * (e.g. Steel Works) consume input stock before producing output.
+ */
+public class IndustrialFacility implements java.io.Serializable {
     private static int nextId = 1;
 
     private final int id;
@@ -17,8 +26,10 @@ public class IndustrialFacility {
     private final int consumptionRate;
     private float productionTimer;
     private float consumptionTimer;
+    private final Map<GoodsType, Integer> inputStock;
 
-    public IndustrialFacility(String name, GoodsType produces, List<GoodsType> consumes, int maxStock, int productionRate, int consumptionRate) {
+    public IndustrialFacility(String name, GoodsType produces, List<GoodsType> consumes,
+                              int maxStock, int productionRate, int consumptionRate) {
         this.id = nextId++;
         this.name = name;
         this.occupiedTiles = new ArrayList<>();
@@ -30,32 +41,60 @@ public class IndustrialFacility {
         this.consumptionRate = consumptionRate;
         this.productionTimer = 0;
         this.consumptionTimer = 0;
+        this.inputStock = new EnumMap<>(GoodsType.class);
+        for (GoodsType g : this.consumes) inputStock.put(g, 0);
     }
 
     public void update(float deltaTime) {
         productionTimer += deltaTime;
         consumptionTimer += deltaTime;
 
-        if (productionTimer >= 1.0f) {
+        // ✅ FIXED: no time loss, works with 2x / 4x / lag
+        while (productionTimer >= 1.0f) {
+            productionTimer -= 1.0f;
             produce();
-            productionTimer = 0;
         }
 
-        if (consumptionTimer >= 1.0f) {
+        while (consumptionTimer >= 1.0f) {
+            consumptionTimer -= 1.0f;
+
             for (GoodsType type : consumes) {
                 consume(type, consumptionRate);
             }
-            consumptionTimer = 0;
         }
     }
 
     public void produce() {
-        if (stock < maxStock) {
-            stock = Math.min(stock + productionRate, maxStock);
+        if (stock >= maxStock) return;
+        if (!consumes.isEmpty()) {
+            // Check all inputs are available
+            for (GoodsType g : consumes) {
+                if (inputStock.getOrDefault(g, 0) < consumptionRate) return;
+            }
+            // Consume inputs
+            for (GoodsType g : consumes) {
+                inputStock.put(g, inputStock.get(g) - consumptionRate);
+            }
         }
+        stock = Math.min(stock + productionRate, maxStock);
+    }
+
+    /** Deliver raw goods to this facility's input buffer. Returns amount accepted. */
+    public int deliverInput(GoodsType type, int amount) {
+        if (!consumes.contains(type)) return 0;
+        int current = inputStock.getOrDefault(type, 0);
+        int accepted = Math.min(amount, maxStock - current);
+        inputStock.put(type, current + accepted);
+        return accepted;
+    }
+
+    public int getInputStock(GoodsType type) {
+        return inputStock.getOrDefault(type, 0);
     }
 
     public boolean consume(GoodsType type, int amount) {
+        // You currently only check if it consumes this type
+        // (No stock tracking implemented yet)
         return consumes.contains(type);
     }
 
