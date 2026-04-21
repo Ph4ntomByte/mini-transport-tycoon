@@ -73,7 +73,7 @@ public class GameMap implements java.io.Serializable {
     }
 
 
-    private boolean isFreeArea(int startX, int startY, int w, int h) {
+    public boolean isFreeArea(int startX, int startY, int w, int h) {
         for (int x = startX; x < startX + w; x++) {
             for (int y = startY; y < startY + h; y++) {
                 if (!inBounds(x, y)) return false;
@@ -95,7 +95,7 @@ public class GameMap implements java.io.Serializable {
             placeFacility(startX, startY, w, h, name, produces, consumes, maxStock, productionRate, consumptionRate);
     }
 
-    private void placeCity(int startX, int startY, int w, int h, String name, int population) {
+    public void placeCity(int startX, int startY, int w, int h, String name, int population) {
         City city = new City(name, population);
         for (int x = startX; x < startX + w && x < width; x++) {
             for (int y = startY; y < startY + h && y < height; y++) {
@@ -140,7 +140,7 @@ public class GameMap implements java.io.Serializable {
         }
     }
 
-    private void placeFacility(int startX, int startY, int w, int h, String name, GoodsType produces,
+    public void placeFacility(int startX, int startY, int w, int h, String name, GoodsType produces,
                                List<GoodsType> consumes, int maxStock, int productionRate, int consumptionRate) {
         IndustrialFacility facility = new IndustrialFacility(name, produces, consumes, maxStock, productionRate, consumptionRate);
         for (int x = startX; x < startX + w && x < width; x++) {
@@ -165,7 +165,18 @@ public class GameMap implements java.io.Serializable {
         }
         return false;
     }
-
+    public boolean removeGarage(int x, int y) {
+        if (!inBounds(x, y)) return false;
+        Tile tile = tiles[x][y];
+        if (tile.getType() != TileType.GARAGE) return false;
+        
+        Garage garage = garageMap.remove(tile);
+        if (garage != null) {
+            garages.remove(garage);
+        }
+        tile.setType(TileType.EMPTY);
+        return true;
+    }
     public Tile getTile(int x, int y) {
         if (!inBounds(x, y)) return null;
         return tiles[x][y];

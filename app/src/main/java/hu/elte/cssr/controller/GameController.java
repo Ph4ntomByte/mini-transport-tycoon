@@ -567,6 +567,25 @@ public class GameController {
     public boolean canBuildGarage(int x, int y) {
         return buildHandler.canBuildGarage(x, y);
     }
+    
+    /**
+     * Removes an existing garage and grants a partial refund.
+     * @return true if garage was removed
+     */
+    public boolean removeGarage(int x, int y) {
+        BuildActionHandler.BuildResult r = buildHandler.removeGarage(x, y);
+        if (currentGameView != null) {
+            currentGameView.showToast(r.message(), r.isIncome());
+            if (r.success()) currentGameView.refreshRightPanel();
+        }
+        if (r.success()) refreshGameHud();
+        return r.success();
+    }
+
+    /** @return true if at least one garage exists on the map */
+    public boolean hasGarage() {
+        return !gameMap.getGarages().isEmpty();
+    }
 
     /**
      * Attempts to place a traffic light. Shows a toast with cost or failure reason.

@@ -200,6 +200,18 @@ public class BuildActionHandler {
     public boolean canBuildGarage(int x, int y) {
         return economy.getCapital() >= GARAGE_BUILD_COST && gameMap.canPlaceGarage(x, y);
     }
+    /**
+     * Removes an existing garage and grants a partial refund.
+     * @return BuildResult indicating success/failure and message
+     */
+    public BuildResult removeGarage(int x, int y) {
+        if (!gameMap.removeGarage(x, y)) {
+            return new BuildResult(false, "No garage here to remove", false);
+        }
+        
+        economy.addIncome(BuildController.GARAGE_DEMOLISH_REFUND);
+        return new BuildResult(true, "+$" + String.format("%,d", BuildController.GARAGE_DEMOLISH_REFUND), true);
+    }
 
     // ── Traffic Lights ────────────────────────────────────────────────────────
 
