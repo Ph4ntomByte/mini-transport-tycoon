@@ -2,6 +2,7 @@ package hu.elte.cssr.model;
 
 import java.io.Serializable;
 
+/** Game simulation speed multipliers. PAUSED halts the clock entirely. */
 public enum GameSpeed {
     PAUSED(0.0f, "Paused"),
     NORMAL(1.0f, "1x"),

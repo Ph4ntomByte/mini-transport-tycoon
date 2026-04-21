@@ -5,6 +5,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * Vehicle home base placed on an empty tile adjacent to a road.
+ * Holds up to {@code capacity} (5) vehicles. Vehicles return here for periodic maintenance.
+ */
 public class Garage implements Serializable {
 
     private final Tile tile;

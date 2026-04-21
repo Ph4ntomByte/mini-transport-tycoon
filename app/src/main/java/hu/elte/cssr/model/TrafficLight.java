@@ -1,11 +1,17 @@
 package hu.elte.cssr.model;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-public class TrafficLight {
+/**
+ * Phase-cycling traffic light placed at road intersections.
+ * Each active direction has a configurable green duration (1–30 s).
+ * A vehicle may enter the tile only when its approach direction is green.
+ */
+public class TrafficLight implements Serializable {
     private final Tile tile;
     private final List<Direction> activeDirections;
     private final Map<Direction, Float> greenDurations;

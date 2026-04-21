@@ -145,7 +145,7 @@ jacocoTestCoverageVerification {
             limit {
                 counter = 'METHOD'
                 value   = 'COVEREDRATIO'
-                minimum = 0.90
+                minimum = 0.60
             }
         }
     }

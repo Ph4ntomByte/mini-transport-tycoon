@@ -6,12 +6,18 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * Manages the active vehicle list. Drives per-tick movement, pathfinding requests,
+ * arrival detection, and tile collision/traffic-light blocking checks.
+ */
 public class VehicleManager implements Serializable {
 
     private final List<Vehicle> vehicles;
 
-    private final Set<Integer> turningVehicles = new HashSet<>();
-    private java.util.function.BiConsumer<String,Boolean> toastCallback;
+    // Transient: runtime-only turning state, not persisted across save/load
+    private transient Set<Integer> turningVehicles;
+    // Transient: reassigned by GameController after load (captures JavaFX refs)
+    private transient java.util.function.BiConsumer<String,Boolean> toastCallback;
 
     public void setToastCallback(java.util.function.BiConsumer<String,Boolean> cb) {
         this.toastCallback = cb;
@@ -23,15 +29,21 @@ public class VehicleManager implements Serializable {
 
     public VehicleManager() {
         this.vehicles = new ArrayList<>();
+        this.turningVehicles = new HashSet<>();
+    }
+
+    private Set<Integer> turningSet() {
+        if (turningVehicles == null) turningVehicles = new HashSet<>();
+        return turningVehicles;
     }
 
     public void setTurning(int vehicleId, boolean turning) {
-        if (turning) turningVehicles.add(vehicleId);
-        else turningVehicles.remove(vehicleId);
+        if (turning) turningSet().add(vehicleId);
+        else turningSet().remove(vehicleId);
     }
 
     public boolean isTurning(int vehicleId) {
-        return turningVehicles.contains(vehicleId);
+        return turningSet().contains(vehicleId);
     }
 
     public void addVehicle(Vehicle vehicle) {
@@ -74,7 +86,7 @@ public class VehicleManager implements Serializable {
             // 🔥 if vehicle is not on route, skip route logic
             if (vehicle.getCurrentRoute() == null) {
                 // Still update for maintenance/garage logic
-                if (!turningVehicles.contains(vehicle.getId())) {
+                if (!turningSet().contains(vehicle.getId())) {
                     vehicle.update(deltaTime, this);
                 }
                 continue;
@@ -96,7 +108,7 @@ public class VehicleManager implements Serializable {
             }
 
             // 🔥 NOW update vehicle logic with path ready
-            if (!turningVehicles.contains(vehicle.getId())) {
+            if (!turningSet().contains(vehicle.getId())) {
                 vehicle.update(deltaTime, this);
             }
 

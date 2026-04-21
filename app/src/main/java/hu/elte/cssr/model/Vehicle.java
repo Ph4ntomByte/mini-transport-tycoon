@@ -3,6 +3,11 @@ package hu.elte.cssr.model;
 import java.io.Serializable;
 import java.util.List;
 
+/**
+ * Abstract base for all vehicle types. Manages tile-by-tile movement along a path,
+ * cargo load/unload, route following, and periodic return-to-garage for maintenance.
+ * Subclasses define speed, capacity, maintenance cost, and accepted goods type.
+ */
 public abstract class Vehicle implements Serializable {
 
     private static int nextId = 1;
@@ -25,7 +30,8 @@ public abstract class Vehicle implements Serializable {
     protected Stop currentTargetStop;
     protected Direction travelDirection;
 
-    private java.util.function.BiConsumer<GoodsType,Integer> onDeliveryCallback;
+    // Not serialized — reassigned by GameController.assignVehicleToRoute after load
+    private transient java.util.function.BiConsumer<GoodsType,Integer> onDeliveryCallback;
 
     // ── Garage / lifecycle ─────────────────────────
     protected Garage homeGarage;

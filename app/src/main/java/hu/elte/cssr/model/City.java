@@ -8,6 +8,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
+/**
+ * A player-visible city that generates passenger demand and consumes delivered goods.
+ * Grows over time by expanding into adjacent tiles, with growth accelerated by deliveries.
+ * Demand per goods type fluctuates randomly every {@code DEMAND_UPDATE_INTERVAL} seconds.
+ */
 public class City implements java.io.Serializable {
     private static int nextId = 1;
     private static final float DEMAND_UPDATE_INTERVAL = 10.0f;

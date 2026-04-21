@@ -2,6 +2,10 @@ package hu.elte.cssr.model;
 
 import java.io.Serializable;
 
+/**
+ * A single cell in the game grid. Holds the tile type, optional stop/traffic-light flags,
+ * tree count (for FOREST tiles), and bridge type (for BRIDGE tiles).
+ */
 public class Tile implements java.io.Serializable {
     private final int x;
     private final int y;

@@ -5,6 +5,10 @@ import java.io.Serializable;
 import java.util.EnumMap;
 import java.util.Map;
 
+/**
+ * A road segment wrapping a tile. Maintains a directed adjacency graph of connected roads
+ * used by BFS pathfinding. A tile with 3+ connections is an intersection.
+ */
 public class Road implements java.io.Serializable {
     private final Tile tile;
     private final Map<Direction, Road> connections;

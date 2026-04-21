@@ -14,6 +14,11 @@ import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 
+/**
+ * Root view for an active game session.  Assembles the top bar, left toolbar, scrollable map,
+ * right panel, minimap, and status bar into a single JavaFX scene.  Also owns the toast
+ * notification overlay.
+ */
 public class GameView implements ViewConstants {
 
     private final Stage          stage;

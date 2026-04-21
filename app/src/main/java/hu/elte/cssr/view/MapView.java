@@ -112,11 +112,12 @@ class MapView implements ViewConstants {
                 }
                 boolean ok = switch (tool) {
                     case BUILD_ROAD    -> controller.buildRoad(tx, ty);
-                    case DEMOLISH_ROAD -> controller.demolishRoad(tx, ty);
+                    case REMOVE_ROAD   -> controller.demolishRoad(tx, ty);
                     case PLACE_STOP    -> controller.placeStop(tx, ty);
                     case REMOVE_STOP   -> controller.removeStop(tx, ty);
                     case BUILD_BRIDGE  -> handleBridgeClick(tx, ty, toolbar.getSelectedBridgeType());
                     case BUILD_GARAGE  -> controller.buildGarage(tx, ty);
+                    case REMOVE_GARAGE -> controller.removeGarage(tx, ty);
                     case PLACE_TRAFFIC_LIGHT  -> handleTrafficLightPlace(tx, ty);
                     case REMOVE_TRAFFIC_LIGHT -> handleTrafficLightRemove(tx, ty);
                     default            -> { handleNoneClick(tx, ty); yield false; }
