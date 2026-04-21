@@ -4,9 +4,7 @@ import hu.elte.cssr.model.Direction;
 import hu.elte.cssr.model.TrafficLight;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
-import javafx.scene.control.Slider;
+import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
 import java.util.EnumMap;
@@ -46,6 +44,7 @@ class TrafficLightConfigDialog implements ViewConstants {
         content.getChildren().addAll(title, hint);
 
         Map<Direction, Slider> sliders = new EnumMap<>(Direction.class);
+        Map<Direction, Spinner<Integer>> spinnerMap = new EnumMap<>(Direction.class);
         for (Direction d : trafficLight.getActiveDirections()) {
             String dirLabel = d.name() + " / " + d.opposite().name();
             Label lbl = new Label(dirLabel);
@@ -60,17 +59,37 @@ class TrafficLightConfigDialog implements ViewConstants {
             slider.setShowTickMarks(true);
             slider.setStyle("-fx-control-inner-background: " + C_PANEL_ITEM + ";");
 
-            Label valLbl = new Label(String.format("%.0fs", current));
-            valLbl.setStyle("-fx-font-size: 11; -fx-text-fill: " + C_GOLD + "; -fx-min-width: 30;");
-            slider.valueProperty().addListener((obs, o, n) ->
-                valLbl.setText(String.format("%.0fs", n.doubleValue()))
+            Spinner<Integer> spinner = new Spinner<>(
+                new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 30, Math.round(current)));
+            spinner.setEditable(true);
+            spinner.setPrefWidth(70);
+            spinner.setStyle(
+                "-fx-background-color: " + C_PANEL_ITEM + ";" +
+                "-fx-border-color: " + C_BORDER + ";" +
+                "-fx-border-radius: 4; -fx-background-radius: 4;"
             );
 
-            HBox row = new HBox(8, slider, valLbl);
+            Label secLabel = new Label("s");
+            secLabel.setStyle("-fx-font-size: 11; -fx-text-fill: " + C_TEXT_DIM + ";");
+
+            slider.valueProperty().addListener((obs, o, n) -> {
+                int rounded = (int) Math.round(n.doubleValue());
+                if (!spinner.getValue().equals(rounded)) {
+                    spinner.getValueFactory().setValue(rounded);
+                }
+            });
+            spinner.valueProperty().addListener((obs, o, n) -> {
+                if ((int) Math.round(slider.getValue()) != n) {
+                    slider.setValue(n);
+                }
+            });
+
+            HBox row = new HBox(8, slider, spinner, secLabel);
             HBox.setHgrow(slider, Priority.ALWAYS);
             row.setAlignment(Pos.CENTER_LEFT);
 
             sliders.put(d, slider);
+            spinnerMap.put(d, spinner);
             content.getChildren().addAll(lbl, row);
         }
 
@@ -83,8 +102,8 @@ class TrafficLightConfigDialog implements ViewConstants {
             "-fx-padding: 6 20; -fx-font-size: 12; -fx-cursor: hand;"
         );
         applyBtn.setOnAction(e -> {
-            for (Map.Entry<Direction, Slider> entry : sliders.entrySet()) {
-                trafficLight.setGreenDuration(entry.getKey(), (float) entry.getValue().getValue());
+            for (Map.Entry<Direction, Spinner<Integer>> entry : spinnerMap.entrySet()) {
+                trafficLight.setGreenDuration(entry.getKey(), entry.getValue().getValue());
             }
             onClose.run();
         });

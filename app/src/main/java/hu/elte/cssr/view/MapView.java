@@ -195,6 +195,10 @@ class MapView implements ViewConstants {
     private boolean handleTrafficLightPlace(int tx, int ty) {
         if (controller.placeTrafficLight(tx, ty)) {
             statusUpdater.accept("Traffic light placed at (" + tx + ", " + ty + ")");
+            Tile placed = gameMap.getTile(tx, ty);
+            if (placed != null && placed.hasTrafficLight() && trafficLightConfigOpener != null) {
+                trafficLightConfigOpener.accept(placed.getTrafficLight());
+            }
             return true;
         }
         Tile tile = gameMap.getTile(tx, ty);
