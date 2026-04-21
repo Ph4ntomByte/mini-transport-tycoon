@@ -12,11 +12,12 @@ class ToolbarView implements ViewConstants {
     enum Tool {
         NONE("None", ""),
         BUILD_ROAD("Build Road", "$5,000"),
-        DEMOLISH_ROAD("Demolish Road", "+$2,500"),
+        REMOVE_ROAD("Remove Road", "+$2,500"),
         PLACE_STOP("Place Stop", "$10,000"),
         REMOVE_STOP("Remove Stop", "+$5,000"),
         BUILD_BRIDGE("Build Bridge", "varies"),
         BUILD_GARAGE("Build Garage", "$25,000"),
+        REMOVE_GARAGE("Remove Garage", "+$12,500"),
         PLACE_TRAFFIC_LIGHT("Traffic Light", "$8,000"),
         REMOVE_TRAFFIC_LIGHT("Remove Light", "+$4,000");
 
@@ -27,7 +28,8 @@ class ToolbarView implements ViewConstants {
     private Tool       selectedTool       = Tool.NONE;
     private BridgeType selectedBridgeType = BridgeType.WOODEN;
 
-    private Button buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn, bridgeBtn, garageBtn, trafficLightBtn, removeTrafficLightBtn;
+    private Button buildRoadBtn, removeRoadBtn, placeStopBtn, removeStopBtn,
+                   bridgeBtn, garageBtn, removeGarageBtn, trafficLightBtn, removeTrafficLightBtn;
     private VBox   bridgePanel;
 
     private Runnable onToolChanged;
@@ -44,47 +46,30 @@ class ToolbarView implements ViewConstants {
     VBox build() {
         Label header = panelHeader("TOOLS");
 
-        buildRoadBtn    = toolButton("🔨 Build Road",    "$5,000",   Tool.BUILD_ROAD);
-        demolishRoadBtn = toolButton("💥 Demolish Road", "+$2,500",  Tool.DEMOLISH_ROAD);
-        placeStopBtn    = toolButton("🚏 Place Stop",    "$10,000",  Tool.PLACE_STOP);
-        removeStopBtn   = toolButton("✕ Remove Stop",    "+$5,000",  Tool.REMOVE_STOP);
-        bridgeBtn       = toolButton("🌉 Build Bridge",   "varies",   Tool.BUILD_BRIDGE);
-        garageBtn       = toolButton("🏠 Build Garage",  "$25,000",  Tool.BUILD_GARAGE);
-        trafficLightBtn = toolButton("🚦 Traffic Light", "$8,000",   Tool.PLACE_TRAFFIC_LIGHT);
+        buildRoadBtn      = toolButton("🔨 Build Road",    "$5,000",   Tool.BUILD_ROAD);
+        removeRoadBtn     = toolButton("✕ Remove Road",    "+$2,500",  Tool.REMOVE_ROAD);
+        placeStopBtn      = toolButton("🚏 Place Stop",    "$10,000",  Tool.PLACE_STOP);
+        removeStopBtn     = toolButton("✕ Remove Stop",    "+$5,000",  Tool.REMOVE_STOP);
+        bridgeBtn         = toolButton("🌉 Build Bridge",  "varies",   Tool.BUILD_BRIDGE);
+        garageBtn         = toolButton("🏠 Build Garage",  "$25,000",  Tool.BUILD_GARAGE);
+        removeGarageBtn   = toolButton("✕ Remove Garage",  "+$12,500", Tool.REMOVE_GARAGE);
+        trafficLightBtn   = toolButton("🚦 Traffic Light", "$8,000",   Tool.PLACE_TRAFFIC_LIGHT);
         removeTrafficLightBtn = toolButton("✕ Remove Light", "+$4,000", Tool.REMOVE_TRAFFIC_LIGHT);
 
-        for (Button b : new Button[]{buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn, bridgeBtn, garageBtn, trafficLightBtn, removeTrafficLightBtn}) {
+        for (Button b : new Button[]{buildRoadBtn, removeRoadBtn, placeStopBtn, removeStopBtn,
+                                     bridgeBtn, garageBtn, removeGarageBtn, trafficLightBtn, removeTrafficLightBtn}) {
             b.setMaxWidth(Double.MAX_VALUE);
         }
 
         bridgePanel = buildBridgePanel();
 
-        Label costHeader = new Label("COST REFERENCE");
-        costHeader.setStyle("-fx-font-size: 11; -fx-font-weight: bold; -fx-text-fill: " + C_TEXT_DIM + "; -fx-padding: 8 0 4 0;");
-
-        VBox costs = new VBox(3,
-            costLine("Build Road",    "$5,000"),
-            costLine("Clear Forest",  "$8,000"),
-            costLine("Demolish Road", "+$2,500"),
-            costLine("Place Stop",    "$10,000"),
-            costLine("Remove Stop",   "+$5,000"),
-            costLine("Wooden Bridge", "$2,000/tile"),
-            costLine("Stone Bridge",  "$6,000/tile"),
-            costLine("Steel Bridge",  "$15,000/tile"),
-            costLine("Build Garage",  "$25,000"),
-            costLine("Traffic Light", "$8,000"),
-            costLine("Remove Light",  "+$4,000")
-        );
-
-        Region spacer = new Region();
-        VBox.setVgrow(spacer, Priority.ALWAYS);
-
-        VBox panel = new VBox(6,
+        VBox panel = new VBox(4,
             header, styledSeparator(),
-            buildRoadBtn, demolishRoadBtn, placeStopBtn, removeStopBtn,
-            bridgeBtn, bridgePanel, garageBtn,
-            trafficLightBtn, removeTrafficLightBtn,
-            spacer, costHeader, costs
+            buildRoadBtn, removeRoadBtn,
+            placeStopBtn, removeStopBtn,
+            bridgeBtn, bridgePanel,
+            garageBtn, removeGarageBtn,
+            trafficLightBtn, removeTrafficLightBtn
         );
         panel.setPadding(new Insets(12, 10, 12, 10));
         panel.setPrefWidth(200);
@@ -97,18 +82,22 @@ class ToolbarView implements ViewConstants {
     }
 
     private void selectTool(Tool tool) {
-        selectedTool = tool;
-        buildRoadBtn.setStyle(toolBtnStyle(tool == Tool.BUILD_ROAD));
-        demolishRoadBtn.setStyle(toolBtnStyle(tool == Tool.DEMOLISH_ROAD));
-        placeStopBtn.setStyle(toolBtnStyle(tool == Tool.PLACE_STOP));
-        removeStopBtn.setStyle(toolBtnStyle(tool == Tool.REMOVE_STOP));
-        bridgeBtn.setStyle(toolBtnStyle(tool == Tool.BUILD_BRIDGE));
-        garageBtn.setStyle(toolBtnStyle(tool == Tool.BUILD_GARAGE));
-        trafficLightBtn.setStyle(toolBtnStyle(tool == Tool.PLACE_TRAFFIC_LIGHT));
-        removeTrafficLightBtn.setStyle(toolBtnStyle(tool == Tool.REMOVE_TRAFFIC_LIGHT));
+        selectedTool = (selectedTool == tool) ? Tool.NONE : tool;
+        Tool t = selectedTool;
+        buildRoadBtn.setStyle(toolBtnStyle(t == Tool.BUILD_ROAD));
+        removeRoadBtn.setStyle(toolBtnStyle(t == Tool.REMOVE_ROAD));
+        placeStopBtn.setStyle(toolBtnStyle(t == Tool.PLACE_STOP));
+        removeStopBtn.setStyle(toolBtnStyle(t == Tool.REMOVE_STOP));
+        bridgeBtn.setStyle(toolBtnStyle(t == Tool.BUILD_BRIDGE));
+        garageBtn.setStyle(toolBtnStyle(t == Tool.BUILD_GARAGE));
+        removeGarageBtn.setStyle(toolBtnStyle(t == Tool.REMOVE_GARAGE));
+        trafficLightBtn.setStyle(toolBtnStyle(t == Tool.PLACE_TRAFFIC_LIGHT));
+        removeTrafficLightBtn.setStyle(toolBtnStyle(t == Tool.REMOVE_TRAFFIC_LIGHT));
 
         if (bridgePanel != null) {
-            bridgePanel.setVisible(tool == Tool.BUILD_BRIDGE);
+            boolean showBridge = t == Tool.BUILD_BRIDGE;
+            bridgePanel.setVisible(showBridge);
+            bridgePanel.setManaged(showBridge);
         }
 
         if (onToolChanged != null) {
@@ -117,12 +106,13 @@ class ToolbarView implements ViewConstants {
     }
 
     private VBox buildBridgePanel() {
-        VBox panel = new VBox(4);
+        VBox panel = new VBox(3);
         panel.setVisible(false);
-        panel.setStyle("-fx-padding: 4 0 0 0;");
+        panel.setManaged(false);
+        panel.setStyle("-fx-padding: 3 0 0 8;");
 
         for (BridgeType bt : BridgeType.values()) {
-            Button b = new Button(bt.displayName + "\n$" + String.format("%,d", bt.cost) + " / tile");
+            Button b = new Button(bt.displayName + "  $" + String.format("%,d", bt.cost) + "/tile");
             b.setMaxWidth(Double.MAX_VALUE);
             b.setStyle(toolBtnStyle(bt == selectedBridgeType));
             b.setOnAction(e -> {
@@ -143,7 +133,7 @@ class ToolbarView implements ViewConstants {
     }
 
     private Button toolButton(String text, String cost, Tool tool) {
-        Button btn = new Button(text + "\n" + cost);
+        Button btn = new Button(text + "  " + cost);
         btn.setStyle(toolBtnStyle(false));
         btn.setOnAction(e -> selectTool(tool));
         return btn;
@@ -165,21 +155,6 @@ class ToolbarView implements ViewConstants {
             "-fx-border-radius: 4; -fx-background-radius: 4;" +
             "-fx-border-width: 1; -fx-padding: 9 10;" +
             "-fx-font-size: 12; -fx-cursor: hand; -fx-alignment: center-left;";
-    }
-
-    private HBox costLine(String name, String cost) {
-        Label n = new Label(name);
-        n.setStyle("-fx-font-size: 11; -fx-text-fill: " + C_TEXT_DIM + ";");
-
-        Label c = new Label(cost);
-        c.setStyle("-fx-font-size: 11; -fx-text-fill: " + C_GOLD + ";");
-
-        Region sp = new Region();
-        HBox.setHgrow(sp, Priority.ALWAYS);
-
-        HBox row = new HBox(n, sp, c);
-        row.setPadding(new Insets(1, 2, 1, 2));
-        return row;
     }
 
     private Label panelHeader(String text) {
