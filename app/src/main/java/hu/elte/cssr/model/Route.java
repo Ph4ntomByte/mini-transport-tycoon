@@ -10,6 +10,7 @@ import java.util.List;
  * {@link #getNextStop(Stop)} wraps around so vehicles loop indefinitely.
  */
 public class Route implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
     private final List<Stop> stops;
     private Vehicle assignedVehicle;
 
@@ -42,6 +43,9 @@ public class Route implements java.io.Serializable {
         return assignedVehicle;
     }
 
+    /** Clears the slot without triggering callbacks — used during maintenance. */
+    public void clearAssignedVehicle() { this.assignedVehicle = null; }
+
     public void assignVehicle(Vehicle vehicle) {
 
     // detach old vehicle safely
@@ -54,5 +58,5 @@ public class Route implements java.io.Serializable {
     if (vehicle != null) {
         vehicle.setCurrentRoute(this);
     }
-}
+    }
 }

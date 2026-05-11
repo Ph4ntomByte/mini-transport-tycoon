@@ -9,6 +9,7 @@ import java.util.List;
  * Subclasses define speed, capacity, maintenance cost, and accepted goods type.
  */
 public abstract class Vehicle implements Serializable {
+    private static final long serialVersionUID = 1L;
 
     private static int nextId = 1;
 
@@ -32,10 +33,14 @@ public abstract class Vehicle implements Serializable {
 
     // Not serialized — reassigned by GameController.assignVehicleToRoute after load
     private transient java.util.function.BiConsumer<GoodsType,Integer> onDeliveryCallback;
+    private transient java.util.function.BiConsumer<String,Boolean> toastCallback;
+    public void setToastCallback(java.util.function.BiConsumer<String,Boolean> cb) { this.toastCallback = cb; }
+    private void toast(String msg, boolean income) { if (toastCallback != null) toastCallback.accept(msg, income); }
 
     // ── Garage / lifecycle ─────────────────────────
     protected Garage homeGarage;
     protected boolean returningToGarage = false;
+    protected float maintenanceTimer = 0f;
 
     // 🔥 NEW: remember route before maintenance
     private Route lastRouteBeforeMaintenance;
@@ -95,63 +100,69 @@ public abstract class Vehicle implements Serializable {
 
         if (moveProgress > 1.0f) moveProgress = 1.0f;
 
-        // 🔥 trigger maintenance
+        // trigger maintenance
         if (needsMaintenance() && homeGarage != null) {
             returningToGarage = true;
-
-            // remember route
             lastRouteBeforeMaintenance = currentRoute;
-
-            // detach cleanly
-            if (currentRoute != null) {
-                currentRoute.assignVehicle(null);
-            }
-
+            if (currentRoute != null) currentRoute.clearAssignedVehicle();
             currentRoute = null;
-
-            // reset movement
             resetPath();
+            toast(getTypeName() + " heading to garage for maintenance…", false);
         }
     }
 
     // ── RETURN TO GARAGE ─────────────────────────
 
     private void handleReturnToGarage(VehicleManager manager) {
-        if (homeGarage == null) return;
+        if (homeGarage == null) { returningToGarage = false; return; }
 
         Tile garageTile = homeGarage.getTile();
+        boolean atGarage = currentTile != null &&
+            Math.abs(currentTile.getX() - garageTile.getX()) +
+            Math.abs(currentTile.getY() - garageTile.getY()) <= 1;
 
-        // reached garage
-        if (currentTile == garageTile) {
+        // ── Counting down at garage ───────────────────────────────────────────
+        if (atGarage && maintenanceTimer > 0) {
+            maintenanceTimer -= manager.getLastDelta();
+            return;
+        }
+
+        // ── Maintenance complete ──────────────────────────────────────────────
+        if (atGarage && maintenanceTimer <= 0 && returningToGarage) {
             age = 0;
+            maintenanceTimer = 0;
             returningToGarage = false;
-
-            // 🔥 restore route
+            toast(getTypeName() + " maintenance done — back on route ✓", true);
             if (lastRouteBeforeMaintenance != null) {
-                currentRoute = lastRouteBeforeMaintenance;
+                Route restored = lastRouteBeforeMaintenance;
                 lastRouteBeforeMaintenance = null;
-
-                if (currentRoute.getStops().size() > 0) {
-                    currentTargetStop = currentRoute.getStops().get(0);
-                }
+                restored.assignVehicle(this);   // re-wires both sides
+                if (!restored.getStops().isEmpty())
+                    currentTargetStop = restored.getStops().get(0);
             }
-
             resetPath();
             return;
         }
 
-        // compute path if needed
-        if (path == null || path.isEmpty()) {
-            return;
-        }
-
+        // ── Travelling to garage ──────────────────────────────────────────────
+        if (path == null || path.isEmpty()) return;
         moveAlongPath(manager);
+
+        // Arrived — start maintenance timer
+        boolean nowAtGarage = currentTile != null &&
+            Math.abs(currentTile.getX() - garageTile.getX()) +
+            Math.abs(currentTile.getY() - garageTile.getY()) <= 1;
+        if (nowAtGarage && maintenanceTimer == 0f) {
+            maintenanceTimer = 10f;
+            resetPath();
+            toast(getTypeName() + " in maintenance (10s)…", false);
+        }
     }
 
-    // ── MOVEMENT ─────────────────────────
+        // ── MOVEMENT ─────────────────────────
 
     private void moveAlongPath(VehicleManager manager) {
-        moveProgress += speed * TimeManager.TICK_DURATION_SECONDS;
+        moveProgress += Math.min(speed * manager.getLastDelta(), 1.0f);
 
         while (moveProgress >= 1.0f && pathIndex < path.size() - 1) {
             Tile nextTile = path.get(pathIndex + 1);

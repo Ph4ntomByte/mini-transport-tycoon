@@ -15,7 +15,7 @@ public class ForestManager implements java.io.Serializable {
     public static final int MAX_TREES = 4;
     public static final int ROAD_CLEAR_EXTRA_COST = 3_000;
 
-    private static final float GROWTH_INTERVAL = 30f;
+    private static final float GROWTH_INTERVAL = 60f;
     private static final float SPREAD_INTERVAL = 60f;
     private static final float SPREAD_CHANCE = 0.25f;
 

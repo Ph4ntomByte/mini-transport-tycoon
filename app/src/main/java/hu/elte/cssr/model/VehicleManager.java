@@ -11,6 +11,7 @@ import java.util.Set;
  * arrival detection, and tile collision/traffic-light blocking checks.
  */
 public class VehicleManager implements Serializable {
+    private static final long serialVersionUID = 1L;
 
     private final List<Vehicle> vehicles;
 
@@ -18,9 +19,13 @@ public class VehicleManager implements Serializable {
     private transient Set<Integer> turningVehicles;
     // Transient: reassigned by GameController after load (captures JavaFX refs)
     private transient java.util.function.BiConsumer<String,Boolean> toastCallback;
+    private transient float lastDelta = 0.016f;
+    public float getLastDelta() { return lastDelta; }
 
     public void setToastCallback(java.util.function.BiConsumer<String,Boolean> cb) {
         this.toastCallback = cb;
+        // Re-wire existing vehicles (needed after save/load)
+        for (Vehicle v : vehicles) v.setToastCallback(cb);
     }
 
     private void toast(String msg, boolean income) {
@@ -49,6 +54,8 @@ public class VehicleManager implements Serializable {
     public void addVehicle(Vehicle vehicle) {
         if (vehicle != null && !vehicles.contains(vehicle)) {
             vehicles.add(vehicle);
+            // Wire toast so vehicle can show maintenance messages
+            vehicle.setToastCallback(toastCallback);
         }
     }
 
@@ -80,15 +87,33 @@ public class VehicleManager implements Serializable {
     // CLEAN UPDATE LOOP
     // =========================
     public void updateAll(float deltaTime, GameMap gameMap) {
+        this.lastDelta = deltaTime;
 
         for (Vehicle vehicle : vehicles) {
 
-            // 🔥 if vehicle is not on route, skip route logic
-            if (vehicle.getCurrentRoute() == null) {
-                // Still update for maintenance/garage logic
-                if (!turningSet().contains(vehicle.getId())) {
-                    vehicle.update(deltaTime, this);
+            // ── Garage-bound vehicle ──────────────────────────────────────────
+            if (vehicle.getCurrentRoute() == null && vehicle.isReturningToGarage()) {
+                Garage garage = vehicle.getHomeGarage();
+                if (garage != null && vehicle.getCurrentTile() != null
+                        && (vehicle.getPath() == null || vehicle.getPath().isEmpty())) {
+                    int dx = Math.abs(vehicle.getCurrentTile().getX() - garage.getTile().getX());
+                    int dy = Math.abs(vehicle.getCurrentTile().getY() - garage.getTile().getY());
+                    if (dx + dy > 1) {
+                        // Multiple vehicles: each finds its own path to adjacent road
+                        Tile target = findAdjacentRoad(garage.getTile(), gameMap);
+                        if (target != null) {
+                            List<Tile> gp = gameMap.findPath(vehicle.getCurrentTile(), target);
+                            if (gp != null) vehicle.setPath(gp);
+                        }
+                    }
                 }
+                if (!turningSet().contains(vehicle.getId())) vehicle.update(deltaTime, this);
+                continue;
+            }
+
+            // ── Idle vehicle (no route, not going to garage) ──────────────────
+            if (vehicle.getCurrentRoute() == null) {
+                if (!turningSet().contains(vehicle.getId())) vehicle.update(deltaTime, this);
                 continue;
             }
 
@@ -107,12 +132,10 @@ public class VehicleManager implements Serializable {
                 }
             }
 
-            // 🔥 NOW update vehicle logic with path ready
             if (!turningSet().contains(vehicle.getId())) {
                 vehicle.update(deltaTime, this);
             }
 
-            // 🔥 detect arrival safely (only if path exists)
             if (vehicle.getPath() == null || vehicle.getPath().isEmpty()) {
                 continue;
             }
@@ -163,7 +186,8 @@ public class VehicleManager implements Serializable {
 
         List<Vehicle> others = new ArrayList<>();
         for (Vehicle v : occupants) {
-            if (v != vehicle) others.add(v);
+            // Vehicles in maintenance don't block road traffic
+            if (v != vehicle && !v.isReturningToGarage()) others.add(v);
         }
 
         if (others.size() >= 2) return false;
@@ -178,5 +202,18 @@ public class VehicleManager implements Serializable {
         }
 
         return true;
+    }
+    private Tile findAdjacentRoad(Tile tile, GameMap gameMap) {
+        if (tile == null) return null;
+        int x = tile.getX(), y = tile.getY();
+        int[][] dirs = {{0,1},{0,-1},{1,0},{-1,0}};
+        for (int[] d : dirs) {
+            int nx = x + d[0], ny = y + d[1];
+            if (!gameMap.inBounds(nx, ny)) continue;
+            Tile adj = gameMap.getTile(nx, ny);
+            TileType t = adj.getType();
+            if (t == TileType.ROAD || t == TileType.STOP) return adj;
+        }
+        return null;
     }
 }
