@@ -1,7 +1,6 @@
 package hu.elte.cssr.model;
 
 import java.io.Serializable;
-
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -12,12 +11,13 @@ import java.util.Map;
  * Tracks waiting goods per type. When {@code loadingAllowed} is false the stop
  * is delivery-only (next to a consuming facility — vehicles drop off but do not pick up).
  */
-public class Stop implements java.io.Serializable {
+public class Stop implements Serializable {
+    private static final long serialVersionUID = 1L;
     private final Tile tile;
     private final List<Route> routes;
     private final Map<GoodsType, Integer> waitingGoods;
     private int waitingPassengers;
-    private boolean loadingAllowed = true; // false = delivery-only stop (e.g. next to consuming facility)
+    private boolean loadingAllowed = true;
 
     public Stop(Tile tile) {
         this.tile = tile;
@@ -76,6 +76,7 @@ public class Stop implements java.io.Serializable {
     public int getWaitingPassengers() {
         return waitingPassengers;
     }
+
     public boolean isLoadingAllowed() { return loadingAllowed; }
     public void setLoadingAllowed(boolean allowed) { this.loadingAllowed = allowed; }
 }
