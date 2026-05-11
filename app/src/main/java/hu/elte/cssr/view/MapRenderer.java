@@ -221,9 +221,10 @@ class MapRenderer implements ViewConstants {
 
     private void drawTrafficLight(GraphicsContext gc, TrafficLight tl, double px, double py) {
         double T = BASE_TILE_SIZE;
-        Direction greenDir = tl.getCurrentGreenDirection();
-        for (Direction d : tl.getActiveDirections()) {
-            boolean green = (d == greenDir);
+        Road road = gameMap.getRoad(tl.getTile());
+        for (Direction d : Direction.values()) {
+            if (road != null && road.getConnection(d) == null) continue;
+            boolean green = tl.isGreen(d);
             double cx, cy;
             switch (d) {
                 case NORTH -> { cx = px+T/2.0; cy = py+2; }
